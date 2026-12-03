@@ -12,7 +12,7 @@
 
 Snowset 单连接 GET 在 5,132,288 字节处因 TLS 连接提前关闭退出 56。无代理 4 MiB 探测也遇到重置。保留同一官方 URL 的临时件，在验证 Range 响应后采用 16 个并发连接，逐段核对 Content-Range、Content-Length 和 Last-Modified，以官方响应逐字复核已有前缀。10 次分段重试均从同源偏移恢复。
 
-官网交互页面加载超时，以官网 HTML 实际引用的脚本复核了 OpenRCA 1.0 控件、数据映射、表头及原始成绩行。回执所附输出中省略了 HTTP 会话 Cookie 和单条样本字段原值，原始日志及样本保留在本地忽略目录。
+官网交互页面加载超时，以官网 HTML 实际引用的脚本复核了 OpenRCA 1.0 控件、数据映射、表头及原始成绩行。回执所附输出中省略了 HTTP 会话 Cookie 和单条样本字段原值，原始日志及样本保留在本地忽略目录。 回执初次提交 `30b9ff7d7ac2` 的复查指出榜单脚本片段行末有一处空格，补充提交仅清理该展示格式并保留原始证据。
 
 ## 新发现
 
@@ -585,7 +585,7 @@ Observed 2026-12-04T03:10:50+08:00 https://microsoft.github.io/OpenRCA/assets/in
 11.34 1
 //example.com/traj/rca-agent-gemini`},{name:`RCA-Agent`,model:`Claude 3.5 Sonnet`,org:`OpenRCA`,correct:`11.34%`,date:`2025/1/23`,frameworkOpen:!0,modelOpen:!1,trajUrl:`https://example.com/traj/rca-agent-claude`},{name:`RCA-Agent`,model:`GPT-4o`
 36.42 1
- has been accepted by ICLR 2025.`}],jE=[{name:`RCA-Agent`,model:`Claude 4.6 Opus`,org:`OpenRCA`,correct:`36.42%`,date:`2026/2/10`,frameworkOpen:!0,modelOpen:!1,trajUrl:`https://example.com/traj/rca-agent-claude`},{name:`RCA-Agent`,model:`Claude 
+ has been accepted by ICLR 2025.`}],jE=[{name:`RCA-Agent`,model:`Claude 4.6 Opus`,org:`OpenRCA`,correct:`36.42%`,date:`2026/2/10`,frameworkOpen:!0,modelOpen:!1,trajUrl:`https://example.com/traj/rca-agent-claude`},{name:`RCA-Agent`,model:`Claude
 Claude 4.6 Opus 2
 ,xE=u(mE()),SE=u(hE()),CE=u(gE()),wE=u(_E()),TE=u(vE()),EE=u(yE()),DE=`/OpenRCA/`.replace(/\/$/,``),OE={"Claude 4.6 Opus":{color:`#0d1b4d`,backgroundColor:`#9fa8da`},"Claude 4.5 Opus":{color:`#283593`,backgroundColor:`#c5cae9`},"Claude 3.5 Sonnet":{color:
 23`,content:`Our OpenRCA benchmark paper has been accepted by ICLR 2025.`}],jE=[{name:`RCA-Agent`,model:`Claude 4.6 Opus`,org:`OpenRCA`,correct:`36.42%`,date:`2026/2/10`,frameworkOpen:!0,modelOpen:!1,trajUrl:`https://example.com/traj/rca-agent-claude`},{n
