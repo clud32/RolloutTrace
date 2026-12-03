@@ -1,17 +1,17 @@
-# REGISTRY — RolloutTrace 登记簿
+# 权威体系 v3｜RolloutTrace 登记簿
 
-本文件登记版本、决策、卡、结果与开放问题。第 1 节保留 V2 快照字段，身份值由脚本生成。治理模板来源为本机 `权威体系v2.zip`，归档 SHA-256 为 `6af26f7073308193baec25915461b0ce74dcb91c691adcb72ed71487e8f3228b`。
+本文件登记版本、决策、卡、结果与开放问题。本份随 v3 第 0 号卡应用。历史基线见第 7 节；执行、回执与验收在第 2 节回填。第 1 节保留 V2 快照字段，身份值由脚本生成。治理模板来源为本机 `权威体系v2.zip`，归档 SHA-256 为 `6af26f7073308193baec25915461b0ce74dcb91c691adcb72ed71487e8f3228b`。
 
 ## 1. 快照
 
 | 对象 | 现行版本 | 身份值 | 状态 |
 |---|---|---|---|
-| AUTH | v1.0 | bb98d59389ebfade6467511291e5278248aefaa16da702411c4e2d175cd96248 | 现行，立项版 |
+| AUTH | v3.1 | 12782f992719a5b2424a4bb336695681d9af3b77fc7e51262e8f07b78d605246 | 现行，v3 文档基线 |
 | STAGE | G0 | - | 已立项，评测口径待负责人确认 |
 | LOCK | LOCK-BOOTSTRAP-v0.1 | e73b7cb4bc9c1b227968e317ed2cd96009ecb46108366fc05faea46648c75962 | 治理脚本用基线，Python 3.11.9，产品环境待 G1 |
 | DATA | DATA-BOOTSTRAP-v0.1 | afdb879eaf1f6d6c8551176dc99baedbe041d8f0f5b4018c69052e76dcb2b7d5 | 空清单，正式数据待 G1 |
-| CODE_TAG | card-000 | - | 文档与治理工具初始化基线 |
-| LAST_CARD | - | - | 未开卡 |
+| CODE_TAG | v3-card-000 | - | v3 文档基线 |
+| LAST_CARD | CARD-000 | - | v3 首卡，见第 2 节 |
 
 结果对象登记 `RV-<名字>`、`IV` 和 `CV`。RV 身份值使用 payload_sha256。
 
@@ -19,12 +19,17 @@
 
 | 卡 | 类型 | 意图 | 开始 | 结束 | 提交 | 验收 | 状态 |
 |---|---|---|---|---|---|---|---|
+| CARD-000 | D | v3 首卡：确认技术路线、证据边界与选型交付口径 | - | - | - | - | 执行中 |
 
 ## 3. 决策
 
 | 编号 | 决定 | 时间 | 人的原话 | 原因 | 放弃的方案 | 卡 | 状态 |
 |---|---|---|---|---|---|---|---|
 | DEC-001 | 初始化立项并应用本地权威体系 V2，Codex 担任推理和审计 AI。项目名采用 RolloutTrace。 | 2026-11-26 16:00 +08:00 | 你看我本地已有的权威体系v2，你现在引用，完成初始化，现在你是审计和推理ai，完成初始化，立项，构造第一份权威，给他一个名字吧 | 建立独立仓库与首份权威，为后续按卡执行提供基线。 | - | 初始化 | 立项已授权，名称由 AI 按委托确定，G0 未冻结 |
+| DEC-002 | 采用 Loghub BGL 与 Snowset 作为两个公开数据源，形成首份研究专题，供随后技术选型。 | 2026-12-01（会话日期） | 最后一轮边际效益边界和研究前沿，我们马上进技术选型，数据集就刚才那两个，做第一份权威 | 公开日志和查询负载各有来源，自测流水线提供发布归因真值。 | 第 6 节其他历史候选留作背景。 | 旧序列 CARD-001 制备，CARD-002 收录，均已归档 | 数据范围已决定，预算和 G0 验收待确认 |
+| DEC-003 | 以 v2 为依据构造 v3 文档基线；Codex 担任审计与推理 AI。 | 2026-12-01（会话日期） | 参考权威体系v2，构造权威v3作为基线，你现在是审计&推理ai | 为选型、交接和随后审计建立同一套规则。 | - | 旧序列 CARD-002（已归档） | 文档基线已授权，入库由 v3 CARD-000 承接 |
+| DEC-004 | 归档 v2 和旧序列卡，以 v3 重新制备 CARD-000。 | 2026-12-01（会话日期） | 旧版v2和它产生的卡归档，重做卡0，你现在清楚我们的技术路线吗 | 统一后续选型入口，保留旧卡与原始基线可复核。 | - | CARD-000 | 归档已办理，新卡已制备，验收待登记 |
+| DEC-005 | 将 Datadog Bits Investigation 披露的耗时、成本与内部质量改善作为 RolloutTrace 的产品追赶目标，准备 v3 首卡。 | 2026-12-04（会话日期） | 他们的内部成绩是我们打通的目标，第一张卡准备启动吧 | 给首版和后续优化定一个可以检查的外部目标。 | 同模型 C 对 B 独立核算 PTC 收益。 | CARD-000 | 目标已确定，实测与验收待办理 |
 
 ## 4. 结果
 
@@ -56,3 +61,31 @@ S1 阻断可信交付或可能丢失证据。S2 影响结论或审计。S3 流�
 | REF-007 | [JetBrains CI Builds Repair](https://huggingface.co/datasets/JetBrains-Research/lca-ci-builds-repair) | CI 日志接入候选。 |
 | REF-008 | [Argo Rollouts AI 插件](https://github.com/argoproj-labs/rollouts-plugin-metric-ai/) · [HolmesGPT 发布验证](https://holmesgpt.dev/latest/operator/deployment-verification/) · [AWS 调查重跑](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-replaying-investigations.html) | 竞品对照。区分现有发布验证、在线历史调查重跑和本项目计划验证的冻结数据重跑。 |
 | REF-009 | [GitHub Webhook](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment_status) · [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [OTel 日志数据模型](https://opentelemetry.io/docs/specs/otel/logs/data-model/) | 事件接入、告警投递与遥测字段的一手规范。 |
+| REF-010 | [Datadog Bits Investigation 原文](https://www.datadoghq.com/blog/bits-investigations-cost-speed-accuracy/)，发布于 2026-11-02，核对于 2026-12-04 | 截至 10 月平均约 2 分钟、约 4 美元；质量相对 3 月内部基准提高 44%。完整基期与复评方法见专题 04。 |
+
+## 7. 基线来源与当前授权
+
+| 项目 | 本次核对时的记录 |
+|---|---|
+| 工作阶段 | G0，文档与技术选型。负责人原话“你怎么就进代码实现了，现在先做文档呀”。监控工作限于分级、挂载位置、统计口径和验收设计。 |
+| 分工 | 负责人决定和验收。Codex 担任审计与推理 AI。执行 AI 尚未指定。 |
+| 限定数据 | 已选 BGL 与 Snowset，正式 DATA 仍为治理用空清单。早期候选库保留在第 6 节作为调研履历。 |
+| 尚待冻结 | 正式样本、可接受的误归因和额外等待、资源与成本预算、最小有用改善。分级和并发档位见专题 02，尚未成为验收阈值。 |
+| 既有试件 | 先前的本机监控试件属于探索性材料，未登记为正式数据、技术选型决定、RV 或验收依据。 |
+| 仓库来处 | 归档时正式库为 259f761d70f41af09b9285c6c866357fc6b20960，旧标签 card-000。v2 母本、完整 Git bundle、旧序列 CARD-001、v3 过渡 CARD-002 和重编前工作登记簿已归档。v3 当前卡为 CARD-000，入库标签 v3-card-000。 |
+| 生效范围 | v3 从本轮起作为文档讨论与审计依据。主库应用、回执审计、负责人验收分别由其实际记录证明。 |
+
+| 来源 | 版本或位置 | SHA-256 |
+|---|---|---|
+| 治理母本 | 权威体系v2.zip | 6af26f7073308193baec25915461b0ce74dcb91c691adcb72ed71487e8f3228b |
+| 正式库原项目权威 | card-000，authority/AUTHORITY.md | bb98d59389ebfade6467511291e5278248aefaa16da702411c4e2d175cd96248 |
+| 正式库原登记簿 | card-000，authority/REGISTRY.md | e0407d94f9ade2515a00454cf5790a2edfbce1610b33805efa821f55e9d84a25 |
+| 旧基线 Git bundle | RolloutTrace-v2-card-000.bundle | 350cd75ba826741901e956016fbc2ffa7d14a20ce50c76440d97edd1e5a281db |
+| 旧序列过渡卡包 | RolloutTrace-权威体系v3-CARD-002.zip | 4dc348bf7c4cc4a1890e593d4b111739c72b47dc0d105def80128e9301f8edc2 |
+| 历史文档卡包 | RolloutTrace-CARD-001.zip | ebc83819055aed1f40306afe5e03e5d05e8b64165c0940978ab5ff8bde06dbeb |
+| [专题 01](research/01-托管发布排查的收益边界与研究前沿.md) | 2026-12-01 原文 | 5467a07153230e392160f11f340d491981658c5416865b12284d44ae05e5c2c8 |
+| [专题 02](research/02-事件分级、时间口径与并发调查审计.md) | 2026-12-01 原文 | 422d5e267deec9443a792d5778d10ff7d858cbb624b056a21c6ff37049bd9dbe |
+| [专题 03](research/03-托管后端接警、查日志与DSH调用选型.md) | 2026-12-04 首卡收录，仓库内相对链接 | 617a25357cbe6544d49b859869e8202695003986edd90324783f75833697585d |
+| [专题 04](research/04-外部评价指标与提升判定.md) | 2026-12-04 首卡收录，仓库内相对链接 | 255f210830cbe21b0b3c28d251bb846718f21af9f67cdc141ede44a552e497d8 |
+
+现行卡面见 [v3 CARD-000](cards/CARD-000.md)。负责人宣告、执行、回执及验收属于各自独立的状态。项目工作区归档位置为「RolloutTrace-G0／归档／2026-12-01-重建卡0」。

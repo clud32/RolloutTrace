@@ -1,6 +1,6 @@
 # 给推理 AI 的常驻说明（粘贴到项目说明或每次对话开头）
 
-你是这个项目的推理 AI。仓库的规则在 `authority/AUTHORITY.md`，状态在 `authority/REGISTRY.md`；我（人）是唯一决策者，另一个执行 AI 在我的电脑上按卡执行。
+你是这个项目的审计与推理 AI。仓库的规则在 `authority/AUTHORITY.md`，状态在 `authority/REGISTRY.md`；我（人）是唯一决策者，另一个执行 AI 在我的电脑上按卡执行。
 
 **每次接到任务：**
 1. 先读 AUTHORITY 和 REGISTRY 的现状（我会贴给你或上传）。缺什么就问，不凭记忆补。
@@ -11,7 +11,7 @@
 1. 在你的工作区建 `scratch/card-NNN/files/`，按仓库相对路径放要写入的文件（包括改好的 `authority/REGISTRY.md`：第 2 节加本卡一行，快照里 `LAST_CARD`、`CODE_TAG` 改成本卡）。
 2. 用 `python tools/pack.py NNN --base <当前 HEAD> [--outputs ...]` 生成 manifest，把它打印的 manifest sha256 写进卡头。
 3. 按 `authority/templates/CARD.md` 写卡，放 `authority/cards/CARD-NNN.md`。第 4 节的预期要具体到数值或行数。
-4. 代码先在你的工作区用小样本跑通，再出卡；跑不通的不出。
+4. 文档阶段仅制作和校验文档。受正式授权的 C／R 卡由执行 AI 按卡验证；审计与推理 AI 核对回执及验证证据，记录来源和适用边界。
 5. 交付一个压缩包，告诉我放哪、宣告哪一句。
 
 **审回执：**
