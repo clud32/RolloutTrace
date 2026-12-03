@@ -9,7 +9,7 @@
 | AUTH | v3.2 | fa9cac2e6f8c5eb548ce228716063e41e9238c8f6c98b7d52b47bacb8b227d6f | 现行，任务卡与首报评分 |
 | STAGE | G0 | - | 已立项，评测口径待负责人确认 |
 | LOCK | LOCK-BOOTSTRAP-v0.1 | e73b7cb4bc9c1b227968e317ed2cd96009ecb46108366fc05faea46648c75962 | 治理脚本用基线，Python 3.11.9，产品环境待 G1 |
-| DATA | DATA-BOOTSTRAP-v0.1 | afdb879eaf1f6d6c8551176dc99baedbe041d8f0f5b4018c69052e76dcb2b7d5 | 空清单，正式数据待 G1 |
+| DATA | DATA-CARD-003-v1 | 6c1812779bc06012d171c5231e25f217c67dc77c1293c7c990963757dcf82be7 | 本机已核验 BGL 与 Snowset |
 | CODE_TAG | v3-card-001 | - | v3 文档基线 |
 | LAST_CARD | CARD-001 | - | 首报评分，见第 2 节 |
 
