@@ -1,49 +1,27 @@
-# CARD-NNN：<一句话意图>
+# CARD-NNN｜一句话写清要交付什么
 
 | 字段 | 内容 |
 |---|---|
-| 类型 | D / C / R |
-| 依据 | <DEC-xxx 或问题编号；没有就写"例行"> |
-| base | <manifest.base，执行前 HEAD 必须等于它> |
-| manifest sha256 | <pack.py 打印的值> |
-| 预计用时 | <分钟> |
+| 依据 | 主权威条款、决定、前卡回执或待解决的问题 |
+| base | 制包时的正式提交 |
+| manifest sha256 | 本卡清单摘要 |
 
-## 1. 为什么
+## 1. 为什么做
 
-<两三句：要解决什么，和上一卡的关系。>
+写明前一卡留下的问题和本次结果要支持的决定。
 
 ## 2. 改什么
 
-文件清单与校验值见 `scratch/card-NNN/manifest.json`（由 `tools/pack.py` 生成）。要点：
+逐项列出输入、允许改动的路径、产物、证据及观察时点。
 
-- <路径>：<改了什么>
-- 登记簿：第 2 节加本卡一行；<其他登记改动>
+## 3. 怎么做
 
-不改：<列出容易误碰的目录，例：data/、results/rv/ 已有文件>
+列出执行者可逐条完成的命令或人工动作。沿用 start、apply、run、commit、receipt；正式实验先固定代码与配置，再登记结果。写清回执位置。
 
-## 3. 动作（每步单独执行，退出码非 0 即停并写阻断回执）
+## 4. 怎样验收
 
-```
-python tools/card.py start NNN
-python tools/card.py run NNN A0 -- python tools/check.py        # 预期见第 4 节
-python tools/card.py apply NNN
-python tools/card.py run NNN A1 -- <测试或运行命令>
-python tools/card.py commit NNN -m "CARD-NNN: <意图>"            # R 卡：--part files，跑完实验再 --part outputs
-python tools/card.py run NNN A9 -- python tools/check.py        # 须退出码 0
-python tools/card.py receipt NNN                                 # 填偏差、新发现
-python tools/card.py receipt NNN --final
-```
+每步给出可复查的数字、样例或输出位置，并列出能判失败的情形。竞品数字标明比较基期。
 
-不推送；不安装；不联网；不运行上面以外的写操作（只读检查可以做，写进"偏差"）。
+## 5. 不符时怎样交接
 
-## 4. 预期
-
-| 步骤 | 预期 | 不符时 |
-|---|---|---|
-| A0 | 只有 CODE 为 DRIFT（原因只有未跟踪的本卡与卡包外的 scratch 已忽略）；退出码 1 属预期 | 停 |
-| A1 | <例：测试 12 个全部通过；或 payload_sha256 = …> | 停 |
-| A9 | 退出码 0；<例：RES 为"3 个结果文件；登记的 2 个 payload 一致"> | 停 |
-
-## 5. 额外的暂停条件
-
-<本卡特有的，例："训练 loss 在第 1 个 epoch 后为 NaN"；没有就写"无"。>
+回执记录失败步骤、原始输出、偏差与新发现。Codex 逐项核对回执、登记验收或退回。
