@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS journal (
     clock_id TEXT NOT NULL,
     data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS validated_finals (
+    task_id TEXT PRIMARY KEY REFERENCES tasks(id),
+    attempt TEXT NOT NULL,
+    body TEXT NOT NULL
+);
 """
 JSON_COLUMNS = ("payload", "hashes", "report", "receipt")
 
@@ -113,7 +118,7 @@ class Store:
             if identifier:
                 row = self.task(identifier)
             else:
-                row = self.db.execute("SELECT id FROM tasks WHERE state IN ('report_ready','running','queued') ORDER BY rowid LIMIT 1").fetchone()
+                row = self.db.execute("SELECT id FROM tasks WHERE state IN ('report_ready','validated_final','running','queued') ORDER BY rowid LIMIT 1").fetchone()
                 if row is None:
                     return None
                 row = self.task(row["id"])
@@ -126,18 +131,53 @@ class Store:
                 self.event("processing_started", identifier, attempt)
             return self.task(identifier)
 
+    def checkpoint_final(self, task, answer, runtime, returned_ids, moment):
+        with self.transaction():
+            cursor = self.db.execute("UPDATE tasks SET state='validated_final' WHERE id=? AND state='running' AND attempt=?",
+                                     (task["id"], task["attempt"]))
+            require(cursor.rowcount == 1, "unexpected_task_state", "Final cannot be saved for this attempt")
+            self.db.execute("INSERT INTO validated_finals(task_id,attempt,body) VALUES(?,?,?)",
+                            (task["id"], task["attempt"], json_text({"answer": answer, "runtime": runtime,
+                                                                    "returned_ids": sorted(returned_ids)})))
+            self.event("validated_final_received", task["id"], task["attempt"], {
+                "session_id": runtime["session_id"], "answer_sha256": runtime["final_sha256"],
+                "final_output_bytes": runtime["final_output_bytes"],
+            }, moment=moment)
+
+    def final(self, task):
+        row = self.db.execute("SELECT body FROM validated_finals WHERE task_id=? AND attempt=?",
+                              (task["id"], task["attempt"])).fetchone()
+        require(row is not None, "missing_final_checkpoint", "Validated final is missing from its attempt")
+        return json.loads(row["body"])
+
+    def defer_final(self, task, code, reason):
+        with self.transaction():
+            self.db.execute("UPDATE tasks SET error_code=? WHERE id=? AND state='validated_final' AND attempt=?",
+                            (code, task["id"], task["attempt"]))
+            self.event("validated_final_deferred", task["id"], task["attempt"], {"code": code, "reason": reason})
+
+    def invalidate_final(self, task, code):
+        with self.transaction():
+            cursor = self.db.execute("UPDATE tasks SET state='failed',error_code=? WHERE id=? "
+                                     "AND state='validated_final' AND attempt=?", (code, task["id"], task["attempt"]))
+            require(cursor.rowcount == 1, "unexpected_task_state", "Conflicting final cannot change this attempt")
+            self.event("attempt_failed", task["id"], task["attempt"], {"code": code})
+
     def report_ready(self, task, report):
         with self.transaction():
-            cursor = self.db.execute("UPDATE tasks SET state='report_ready',report=? WHERE id=? AND state='running' AND attempt=?",
+            cursor = self.db.execute("UPDATE tasks SET state='report_ready',report=?,error_code=NULL "
+                                     "WHERE id=? AND state IN ('running','validated_final') AND attempt=?",
                                      (json_text(report), task["id"], task["attempt"]))
             require(cursor.rowcount == 1, "unexpected_task_state", "Report cannot be prepared for this attempt")
             self.event("report_prepared", task["id"], task["attempt"])
 
-    def prepare_receipt(self, task, receipt):
+    def prepare_receipt(self, task, receipt, report_moment, report_bytes):
         with self.transaction():
             self.db.execute("UPDATE tasks SET receipt=? WHERE id=? AND state='report_ready' AND receipt IS NULL",
                             (json_text(receipt), task["id"]))
-            self.event("report_saved", task["id"], task["attempt"], {"report_sha256": receipt["report_sha256"]})
+            self.event("report_saved", task["id"], task["attempt"], {
+                "report_sha256": receipt["report_sha256"], "report_bytes": report_bytes,
+            }, moment=report_moment)
 
     def delivered(self, task):
         with self.transaction():

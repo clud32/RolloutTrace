@@ -1,6 +1,9 @@
 """Serial investigation lifecycle, delivery receipts and journal-derived measurements."""
+from time import monotonic_ns
+
 from queries import QueryBroker
 from replay import FILES, Rejected, Snapshot, atomic_put, canonical, digest, parse_alert, require, stamp, utc
+from reporting import render_compact, validate_compact
 from store import json_text, worker_lock
 
 
@@ -51,7 +54,8 @@ def validate_answer(answer, view, broker):
 
 def metrics(events, attempt):
     relevant = [e for e in events if e["attempt"] == attempt]
-    kinds = ("received", "persisted", "processing_started", "first_candidate_evidence", "report_saved", "receipt_written")
+    kinds = ("received", "persisted", "processing_started", "first_candidate_evidence", "validated_final_received",
+             "dsh_process_exit", "report_rendered", "report_saved", "receipt_written")
     moments = {}
     for kind in kinds:
         matches = events if kind in ("received", "persisted") else relevant
@@ -70,6 +74,17 @@ def metrics(events, attempt):
     started = [e["data"] for e in relevant if e["kind"] == "query_started"]
     finished = [e["data"] for e in relevant if e["kind"] == "query_finished"]
     loaded = next((e["data"]["local_file_bytes"] for e in relevant if e["kind"] == "snapshot_loaded"), 0)
+
+    def last(kind):
+        return next((e["data"] for e in reversed(relevant) if e["kind"] == kind), {})
+
+    requests = [e["data"] for e in relevant if e["kind"] == "dsh_model_request_usage"]
+    final = last("validated_final_received")
+    usage_fields = ("inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens", "totalTokens")
+    totals = {field: sum(row["usage"][field] for row in requests)
+              if requests and all(row["usage"].get(field) is not None for row in requests) else None for field in usage_fields}
+    final_usage = next((row["usage"]["outputTokens"] for row in reversed(requests)
+                        if final and row["text_sha256"] == final["answer_sha256"]), None)
     return {
         "attempt_id": attempt, "runtime_moments": moments,
         "durations": {
@@ -77,6 +92,7 @@ def metrics(events, attempt):
             "persist_to_worker": duration("persisted", "processing_started"),
             "worker_to_first_candidate": duration("processing_started", "first_candidate_evidence"),
             "receive_to_receipt": duration("received", "receipt_written"),
+            "final_to_receipt": duration("validated_final_received", "receipt_written"),
         },
         "counts": {
             "outer_programs": sum(e["kind"] == "ptc_program_started" for e in relevant),
@@ -96,7 +112,18 @@ def metrics(events, attempt):
         "returned_payload_bytes": sum(q["bytes_returned"] for q in finished),
         "loki_backend_scan_bytes": {"value": None, "reason": "local_replay_has_no_loki_query"},
         "first_correct_evidence_ms": {"value": None, "reason": "no_posthoc_scoring_in_this_card"},
-        "model_tokens": {"value": None, "reason": "verified_provider_usage_unavailable"},
+        "model_tokens": {"value": totals["totalTokens"], "reason": None if totals["totalTokens"] is not None
+                         else "verified_provider_usage_unavailable"},
+        "model_usage": {"source": "dsh_native_assistant_message" if requests else None,
+                        "observed_requests": len(requests) if requests else None, "requests": requests, "totals": totals,
+                        "missing_fields": {field: "provider_field_missing" for field in usage_fields if totals[field] is None},
+                        "final_output_tokens": final_usage,
+                        "final_output_tokens_reason": None if final_usage is not None else "final_provider_usage_unavailable"},
+        "dsh_turn": last("dsh_turn_completed") or {"wall_ms": None, "reason": "event_not_observed"},
+        "dsh_cleanup": last("dsh_process_exit") or {"duration_ms": None, "reason": "event_not_observed"},
+        "rendering": last("report_rendered") or {"duration_ms": None, "reason": "event_not_observed"},
+        "final_output_bytes": final.get("final_output_bytes"),
+        "report_bytes": last("report_saved").get("report_bytes"),
         "cost_usd": {"value": None, "reason": "no_verified_usage_and_rates"},
         "process_memory_bytes": {"value": None, "reason": "no_isolated_runtime_memory_measurement"},
     }
@@ -126,6 +153,7 @@ def _deliver(store, task):
     report_path, receipt_path = _paths(store, identifier)
     body = canonical(task["report"])
     atomic_put(report_path, body)
+    saved = store.time()
     if task["receipt"] is None:
         store.prepare_receipt(task, {
             "delivery_id": "local-" + identifier,
@@ -133,9 +161,12 @@ def _deliver(store, task):
             "attempt_id": task["attempt"], "delivery_channel": "local_file",
             "receipt_prepared_at": stamp(), "report_sha256": digest(body), "report_file": report_path.name,
             "delivery_state_authority": "sqlite receipt_written event and delivered task state",
-        })
+        }, saved, len(body))
         task = store.task(identifier)
     atomic_put(receipt_path, canonical(task["receipt"]))
+    require(digest(report_path.read_bytes()) == task["receipt"]["report_sha256"] and
+            receipt_path.read_bytes() == canonical(task["receipt"]),
+            "delivery_verification_failed", "The written report and receipt could not be verified")
     store.delivered(task)
 
 
@@ -169,13 +200,32 @@ def work(store, adapter, identifier=None, *, budget=8, tool_timeout_ms=300, tota
             require(view.identity == task["snapshot"], "snapshot_hash_mismatch", "Persisted snapshot changed")
             require(not view.excluded, "snapshot_scope_mismatch", "Bound view contains out-of-window records")
             view.validate_alert(task["payload"])
-            broker = QueryBroker(store, task, view, budget=budget, tool_timeout_ms=tool_timeout_ms, total_timeout_ms=total_timeout_ms)
-            broker.log("snapshot_loaded", local_file_bytes=view.source_load_bytes)
-            broker.log("adapter_entered", adapter=adapter.kind, mode="ptc")
-            answer, runtime = adapter.investigate(view, view_dir, broker)
-            validate_answer(answer, view, broker)
+            if task["state"] == "validated_final":
+                checkpoint = store.final(task)
+                answer, runtime = checkpoint["answer"], checkpoint["runtime"]
+                validate_compact(answer, view, set(checkpoint["returned_ids"]))
+                cleanup = next((e["data"]["outcome"] for e in reversed(store.history(identifier))
+                                if e["kind"] == "dsh_process_exit" and e["attempt"] == task["attempt"]), "unconfirmed")
+                runtime = {**runtime, "cleanup": cleanup, "resumed_final": True}
+                store.event("validated_final_resumed", identifier, task["attempt"], {"cleanup": cleanup})
+            else:
+                broker = QueryBroker(store, task, view, budget=budget, tool_timeout_ms=tool_timeout_ms, total_timeout_ms=total_timeout_ms)
+                broker.log("snapshot_loaded", local_file_bytes=view.source_load_bytes)
+                broker.log("adapter_entered", adapter=adapter.kind, mode="ptc")
+                answer, runtime = adapter.investigate(view, view_dir, broker)
+            compact = runtime.get("answer_format") == "compact_v1"
+            if compact:
+                start = monotonic_ns()
+                answer = render_compact(answer, view)
+                store.event("report_rendered", identifier, task["attempt"], {
+                    "duration_ms": (monotonic_ns() - start) / 1_000_000,
+                    "display_bytes": len(answer["display_zh"].encode("utf-8")), "model_calls": 0,
+                })
+            else:
+                validate_answer(answer, view, broker)
             report = {
-                "schema": "rollouttrace-report-v1", "investigation_id": identifier, "attempt_id": task["attempt"],
+                "schema": "rollouttrace-report-v2" if compact else "rollouttrace-report-v1",
+                "investigation_id": identifier, "attempt_id": task["attempt"],
                 "investigation_status": "completed", "deployment_id": task["payload"]["deployment_id"],
                 "artifact_id": task["payload"]["artifact_id"], "alert_id": task["payload"]["alert_id"],
                 "snapshot_frozen_at": view.case["snapshot_frozen_at"], "runtime": runtime,
@@ -186,7 +236,12 @@ def work(store, adapter, identifier=None, *, budget=8, tool_timeout_ms=300, tota
         except (OSError, Rejected) as error:
             code = error.code if isinstance(error, Rejected) else "local_io_failure"
             detail = str(error) if isinstance(error, Rejected) else "Cannot read a bound view or operate its local adapter"
-            store.fail(task, code, detail)
+            current = store.task(identifier)
+            if current["state"] == "validated_final":
+                store.defer_final(current, code, detail)
+                return status(store, identifier)
+            if current["state"] != "failed":
+                store.fail(task, code, detail)
             _failure_file(store, task)
             return status(store, identifier)
         _deliver(store, store.task(identifier))

@@ -66,7 +66,7 @@ def main():
     print(json.dumps(result, ensure_ascii=True, indent=2))
     if result.get("status") == "conflict":
         return 2
-    return 3 if args.action == "work" and result.get("state") == "failed" else 0
+    return 3 if args.action == "work" and result.get("state") in ("failed", "validated_final") else 0
 
 
 if __name__ == "__main__":

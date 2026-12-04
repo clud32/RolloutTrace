@@ -1,7 +1,7 @@
 {
   "python": "3.11.9",
   "python_dependencies": [],
-  "node_observed": "24.19.0",
+  "node_version": "24.21.0",
   "dsh_version": "0.2.2-rc.3",
   "dsh_packages": [
     "@deepseek-ai/dsh",
@@ -9,9 +9,11 @@
     "@deepseek-ai/dsh-llm",
     "@deepseek-ai/dsh-tools",
     "@deepseek-ai/dsh-tool-executor-ptc",
-    "@deepseek-ai/dsh-ptc-runtime-node"
+    "@deepseek-ai/dsh-ptc-runtime"
   ],
+  "provider": "deepseek-official",
+  "model": "deepseek-flash",
   "ptc_presentation": "run_code",
-  "transport": "rollouttrace-stdio-v1",
-  "local_runtime_observation": "Packages inspected in the desktop ASAR. The standalone shim was not runnable."
+  "transport": "desktop-headless-ndjson-with-scoped-ptc-v1",
+  "local_runtime_observation": "Windows Desktop ASAR, isolated headless profile and the capability-only Cordis runtime."
 }
