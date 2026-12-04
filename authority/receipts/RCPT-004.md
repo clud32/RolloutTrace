@@ -4,7 +4,8 @@
 - 起始 HEAD 3ee1025523863b7cc88412cbbff4f5a5d37a046f
 - 卡 sha256 eddbe909c8cf07fd1c54e012de06fa9fc45948b3d19936dee5aece68c0eddb3e
 - 提交 6b0b8c7b27422cb2afaf68127b2259136ef16cfe（2026-12-05 05:00:11 +0800）；提交 5d2823662fca653f9c4de48836bd1765d85fe5f9（2026-12-05 05:14:38 +0800）
-- 状态：完成（后端离线交付，真实 DSH＋PTC 待联调）
+- 原执行状态：完成（后端离线交付，真实 DSH＋PTC 待联调）
+- 补录状态：`RT3A-01` 真实 DSH＋PTC 已完成，报告和交付回执经恢复流程落盘，CARD-004 待验收。
 
 ## 偏差
 
@@ -37,6 +38,30 @@
 提交后样本 `investigation-3dcf857bc488442d823c9b66f54460dd` 明确标注 `offline_fixture`。在原始事件中复算外层程序 1 次、子调用 3 次、本地查询 3 次，缓存扫描 4 行、返回 3 行。worker 到首组候选证据采用同进程单调计时，原始两端事件和复算结果均在运行摘要。首组正确证据、模型 token、费用、Loki 扫描和内存尚无适用测量。查询失败和已消耗的调用留在对应失败回执。
 
 [后端说明](../../backend/README.md) · [正式取证报告](../../refs/CARD-004-execution.md)。两次离线摘要为 `scratch/card-004/runs/formal-before-commit/summary.json` 和 `scratch/card-004/runs/formal-after-commit/summary.json`，含报告、回执、计量和本地原始数据库。真实同场实测、真实发布环境及并发评价为后续阶段。
+
+## 负责人追加授权与单案实跑补录
+
+负责人原话「那就用 Desktop 内嵌 headless 加 Cordis 插件，拿 3A 的一案做真实 DSH＋PTC 联调，跑完补卡四回执。登记我的授权」。原生 `user` 消息于北京时间 2026-12-05 05:25:06.521 发出。会话 `01a23cc7-f9e7-7492-982c-abe775ef6b80`，消息 `msg_01a242f2-5158-7212-bf68-868705ce9302`，原会话 JSONL 第 1842 行。本次选择 003-A 的 `RT3A-01`，仅提交该案已验收的合成调查输入及绑定查询返回。授权副本及原文件定位见 [authorization.md](../../scratch/card-004/live/authorization.md)。
+
+| 核验项 | 实际结果 |
+|---|---|
+| 运行时与模型 | Desktop 的 `app.asar` 内嵌 `@deepseek-ai/dsh` `0.2.2-rc.3`。使用 `headless --json --permission-mode read-only --approval-policy never` 和独立 profile，经内置 `deepseek-official` 适配器调用 `deepseek-flash`。会话 `session-a15ccde9-7fb7-4731-bf76-948f0bbf6296`。原生会话在北京时间 05:36:12.585 至 05:36:18.491 完成一轮。 |
+| 单案身份与隔离 | 3A 调查清单 SHA-256 `3bb2f38e569be668bb9c345ce0588f5577e08bc604a843d326241e0296ef501b`；五份可见文件复验并绑定快照 `caf77e1dd21c460cd53aca4824fe7d84441c07d8cc3e584147a45a08a3240573`。Cordis 启用官方 PTC 工具执行器，由受限语法解释器提供 `ptcRuntime`，执行前校验整段程序。模型仅看到 `run_code`，只可组合 `artifact_aggregate`、`find_logs`、`get_evidence`；宿主逐次校验案号、快照、时间和预算。预检包含一条正例和十条执行前拒绝用例。 |
+| 真实 PTC 调用 | 原生会话中 2 次 `run_code` 均完成，5 次 PTC 子调用均与原 worker 查询一一对应。第一批查制品聚合和服务日志，第二批回查 3 条证据。5 次本地查询全部成功，0 次拒绝、失败及重试。原 worker 到首组候选证据为 3,266 ms，缓存扫描 258 行、80,017 字节，返回 6 行、2,463 字节。 |
+| 调查结论 | 模型判定 `related`。引用 `RT3A-01-E0050` 的新制品异常聚合、`RT3A-01-E0010` 的新制品 TLS 失败与 `RT3A-01-E0011` 的旧制品同端点成功记录。新制品信任包缺 `tax-root-4`。模型给出回滚建议，联调只交付报告。 |
+| 进程退出与交付 | 首次启动前发现快照元数据序列化错误，原任务恢复领取后启动唯一一次实际案件会话。DSH 原生 `turn/end` 与 headless `final` 均为 `completed`，原 worker 等待子进程退出达到 145 秒上限，记录 `dsh_deadline_exceeded`。原调查 `investigation-bed1622178624603b7a9b4a93f6c6850`，真实尝试 `attempt-a807c88ce5fe4a8b83514cb508564399`。恢复流程保持原失败回执，从已刷盘的 DSH 会话按 SHA-256 匹配最终答案，用同一冻结快照复核五份原返回值，再由原后端校验和写盘。恢复过程发出 0 次模型请求。恢复调查 `investigation-0a8cfa4e51e842aeb9c5b730bf99761c`，北京时间 05:39:53.259 进入 `delivered`。 |
+| 计量与范围 | 5,906 ms 为 DSH 单轮墙钟时间，报告交付经过恢复。DSH 原生会话三条模型使用记录合计 10,398 token，其中非缓存输入 3,195、缓存读取 5,888、输出 1,315。费用与内存未测，此案未做 3A 事后评分、对手测量或生产实测。Desktop 联调适配和恢复脚本留在 scratch，本次实证范围是单案，常规产品入口仍由正式配置提供。 |
+| 治理检查 | 补录前 `tools/check.py` 退出 0，阶段 G0。ENV、DATA、CODE、AUTH 为 OK，RES、TRACE、REPORT 为 SKIP，WARN 与 DRIFT 均为 0。负责人保留最终验收登记。 |
+
+初次组装预检未触发预定防护，因超时退出。该次参数为预检占位文本。复验禁用默认 Node PTC、将 headless 启动依赖绑定到受限运行时，并在模型请求前主动终止，确认仅呈现 `run_code`。运行脚本、隔离配置、测试和恢复程序保存在 [本机取证目录](../../scratch/card-004/live/)。
+
+| 证据 | 位置与 SHA-256 |
+|---|---|
+| 无模型预检 | [preflight.json](../../scratch/card-004/live/check-02/preflight.json) · `80a28bc424c033ac429a66dc0ff7a84670a97c95f2128dbc6f4e6109a38060a1` |
+| Headless 事件与宿主查询 | [headless-evidence.ndjson](../../scratch/card-004/live/live-rt3a-01/headless-evidence.ndjson) · `eba8e53a1cff8d8f446e26c3cab01c852ccd84d82ca2e08933d5d6a2519c1b7c` |
+| DSH 原生会话及恢复校验 | [recovery-proof.json](../../scratch/card-004/live/live-rt3a-01/recovery-proof.json) 含 `session.v4.jsonl.zstd` 绝对位置；原生会话 SHA-256 `f3f69b1215b8877585b107b439c6449c36f7a4ae3a088ec879d14fcdd63d4d3b`，最终答案文本 SHA-256 `02044764d925c7bbbbec2a4bfebdc2b57cd695c3b97dfd8b8cc3f94d7f01af78`。 |
+| 原 worker 状态与失败回执 | [status.json](../../scratch/card-004/live/live-rt3a-01/status.json) · [原失败回执](../../scratch/card-004/live/live-rt3a-01/replay/failures/investigation-bed1622178624603b7a9b4a93f6c6850.json) |
+| 恢复后的交付 | [调查报告](../../scratch/card-004/live/live-rt3a-01/recovered/delivery/investigation-0a8cfa4e51e842aeb9c5b730bf99761c.report.json) · [交付回执](../../scratch/card-004/live/live-rt3a-01/recovered/delivery/investigation-0a8cfa4e51e842aeb9c5b730bf99761c.receipt.json) · [恢复状态](../../scratch/card-004/live/live-rt3a-01/recovered-status.json)。报告 SHA-256 `e2368eac391045a4526e032ab5cc73bcec4035041e6d8b0a630d54580057952b`，与交付回执相符。 |
 
 ## 原始输出
 
