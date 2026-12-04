@@ -1,0 +1,17 @@
+{
+  "python": "3.11.9",
+  "python_dependencies": [],
+  "node_observed": "24.19.0",
+  "dsh_version": "0.2.2-rc.3",
+  "dsh_packages": [
+    "@deepseek-ai/dsh",
+    "@deepseek-ai/dsh-agent",
+    "@deepseek-ai/dsh-llm",
+    "@deepseek-ai/dsh-tools",
+    "@deepseek-ai/dsh-tool-executor-ptc",
+    "@deepseek-ai/dsh-ptc-runtime-node"
+  ],
+  "ptc_presentation": "run_code",
+  "transport": "rollouttrace-stdio-v1",
+  "local_runtime_observation": "Packages inspected in the desktop ASAR. The standalone shim was not runnable."
+}
