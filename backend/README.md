@@ -70,3 +70,20 @@ worker 绑定单案快照后从 Desktop `app.asar` 启动 `headless --json --per
 外层 PTC 程序、子调用、查询尝试、缓存扫描行数及字节分别计量。模型用量来自同一 DSH 会话的原生 `assistant/message`，逐请求保留 `inputTokens`、`cacheReadTokens`、`cacheWriteTokens`、`outputTokens`、`totalTokens`。末次答案用文本哈希定位，另记原始答案 UTF-8 字节、中文展示字节、报告文件字节和渲染模型调用数。缺少的提供方字段用 `null` 和原因表示。Loki 扫描、首组正确证据、费用和内存仍按各自取证来源记录。
 
 本卡验收范围为本机 G0 串行后端。[卡五执行取证](../refs/CARD-005-execution.md) · [卡四历史取证](../refs/CARD-004-execution.md)
+
+## 本机测试服务的实际日志
+
+在 CARD-006 授权范围内使用 [capture_http.py](capture_http.py) 串行捕获测试工况。服务在 `127.0.0.1` 的系统分配端口提供 `/checkout`。启动记录绑定实际执行源码和配置摘要。健康候选制品返回 200，受控回归候选缺少测试税务信任根，返回 503。进程的原始 NDJSON 由独立采集线程读盘，采集记录保存首次读到时间、字节位置和摘要。驱动记录 HTTP 响应、失败或未发原因，按每秒固定到达计划调度。`resources.ndjson` 保存宿主余量、CPU 和测试进程内存，`capture-stop.json` 记录采集保护状态。
+
+~~~powershell
+$field = "$repo/scratch/card-006/manual-health-01"
+$view = "$repo/scratch/card-006/manual-health-view-01"
+& $python -B "$repo/backend/capture_http.py" --out $field --case RTLIVE-006-H
+& $python -B "$repo/backend/live_catalog.py" --capture-case "$field/RTLIVE-006-H" --out $view
+~~~
+
+对照工况案号是 `RTLIVE-006-R`，使用独立目录在前案后串行运行。`capture.json` 按档位保留计划、收到数、状态码、超时或未发和逐秒速率。`--development` 使用缩短档位，产物明确带开发标志。受控回归的 503 来自服务响应。程序按 8 条在途和每次请求 3 秒超时执行，停止后复查进程和端口。
+
+`live_catalog.py` 验证每个原始日志和采集记录，绑定监测事件、实际源位置和制品。完整日志超过 2,000,000 字节时，调查视图保留基线探针、候选冒烟和持续档末 20 秒，另保留完整可见请求数的可复算聚合。转换记录在外部索引登记排除时段、行和字节。预先约定的发布变更和事后评分材料留在调查挂载目录之外。
+
+现场操作者复核已生成的清单摘要、目录和来源，形成 `host-approval.json`，字段为 `root`（绝对目录）、`manifest_sha256`、`source`（本卡为 `rollouttrace-loopback-test`）。正式入口在 `make-alert`、`enqueue` 使用 `--corpus <批准目录> --catalog-approval <批准文件>`。无批准文件时沿用历史 3A 清单。`work` 继续使用相同的 DSH＋PTC profile、冻结证据校验和自动交付，告警不能选择目录或清单。运行边界离线回归用 `check_live_catalog.py --capture-case <缩档原始目录> --out <新目录>`。

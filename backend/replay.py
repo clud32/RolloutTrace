@@ -9,8 +9,10 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from types import MappingProxyType
 
 MANIFEST_SHA256 = "3bb2f38e569be668bb9c345ce0588f5577e08bc604a843d326241e0296ef501b"
-CASE = re.compile(r"RT3A-[0-9]{2}")
+CASE = re.compile(r"[A-Z][A-Z0-9]{1,15}(?:-[A-Z0-9]{1,12}){1,4}")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 ARTIFACT = re.compile(r"sha256:[0-9a-f]{64}")
+CASE_FILE_LIMIT = 2_000_000
 FILES = ("alert.json", "case.json", "deploy.json", "logs.ndjson", "metrics.ndjson")
 ALERT_FIELDS = ("source", "alert_id", "case_id", "deployment_id", "artifact_id", "planned_delivery_at", "received_at")
 COMMON = set("evidence_id event_time available_at service source artifact_id artifact_absence_reason trace_group_id".split())
@@ -102,6 +104,7 @@ def parse_alert(value):
 
 class Snapshot:
     def __init__(self, case_id, files, hashes):
+        require(isinstance(case_id, str) and CASE.fullmatch(case_id), "invalid_case_identity", "Invalid case identity")
         self.case_id = case_id
         self.hashes = dict(hashes)
         self.identity = digest(canonical({"case_id": case_id, "files": self.hashes}))
@@ -167,47 +170,78 @@ class Snapshot:
 
 
 def _read_files(directory):
-    require(directory.is_dir() and not directory.is_symlink(), "unknown_case", "Case directory is unavailable")
+    require(directory.is_dir() and directory.resolve() == directory, "unknown_case", "Case directory is unavailable")
+    require({entry.name for entry in directory.iterdir()} == set(FILES), "snapshot_scope_mismatch",
+            "Case directory must contain exactly the five approved files")
     files = {}
     for name in FILES:
         path = directory / name
         require(path.is_file() and not path.is_symlink() and path.resolve().parent == directory.resolve(),
                 "snapshot_file_missing", f"Approved input file is unavailable: {name}")
-        require(path.stat().st_size <= 2_000_000, "snapshot_too_large", f"Replay file exceeds local bound: {name}")
-        files[name] = path.read_bytes()
+        with path.open("rb") as handle:
+            files[name] = handle.read(CASE_FILE_LIMIT + 1)
+        require(len(files[name]) <= CASE_FILE_LIMIT, "snapshot_too_large", f"Replay file exceeds local bound: {name}")
     return files
 
 
 class Catalog:
-    def __init__(self, root, expected=MANIFEST_SHA256):
+    def __init__(self, root, expected=MANIFEST_SHA256, source=None):
         self.root = root.resolve()
         self.expected = expected
+        self.source = source
         self.manifest = None
+
+    @classmethod
+    def authorized(cls, root, approval):
+        if approval is None:
+            return cls(root)
+        require(approval.is_file() and approval.stat().st_size <= 4096, "invalid_catalog_approval",
+                "Expected a small host-approved catalog specification")
+        value = decode(approval.read_bytes())
+        require(set(value) == {"root", "manifest_sha256", "source"} and isinstance(value["root"], str) and
+                isinstance(value["manifest_sha256"], str) and SHA256.fullmatch(value["manifest_sha256"]) and
+                isinstance(value["source"], str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{1,79}", value["source"]),
+                "invalid_catalog_approval", "The host must approve a root, manifest SHA-256 and data source")
+        approved_root = Path(value["root"])
+        require(approved_root.is_absolute() and approved_root.resolve() == root.resolve(), "catalog_root_mismatch",
+                "The requested corpus is outside the approved root")
+        return cls(approved_root, value["manifest_sha256"], value["source"])
 
     def load_manifest(self):
         try:
-            raw = (self.root / "AGENT-MANIFEST.sha256").read_bytes()
+            path = self.root / "AGENT-MANIFEST.sha256"
+            require(not path.is_symlink() and path.resolve().parent == self.root, "manifest_scope_mismatch",
+                    "Agent manifest must be inside the approved catalog")
+            with path.open("rb") as handle:
+                raw = handle.read(1_000_001)
         except OSError as error:
             raise Rejected("manifest_missing", "Cannot open approved Agent manifest") from error
-        require(digest(raw) == self.expected, "manifest_hash_mismatch", "Agent manifest differs from approved identity")
+        require(len(raw) <= 1_000_000 and digest(raw) == self.expected,
+                "manifest_hash_mismatch", "Agent manifest differs from approved identity")
         manifest = {}
-        for line in raw.decode("ascii").splitlines():
-            checksum, name = line.split("  ", 1)
-            match = re.fullmatch(r"corpus/agent/(RT3A-[0-9]{2})/([^/\\]+)", name)
-            require(match and re.fullmatch(r"[0-9a-f]{64}", checksum), "manifest_scope_mismatch",
+        for line in raw.splitlines():
+            match = re.fullmatch(rb"([0-9a-f]{64})  corpus/agent/([A-Z0-9-]+)/([A-Za-z.]+)", line)
+            require(match, "manifest_scope_mismatch",
                     "Only case-local visible files may appear in the manifest")
-            case, file = match.groups()
+            checksum, case, file = (field.decode("ascii") for field in match.groups())
+            require(CASE.fullmatch(case), "invalid_case_identity", "Invalid case identity in the manifest")
             entries = manifest.setdefault(case, {})
             require(file in FILES and file not in entries, "manifest_scope_mismatch", "Duplicate or extra file")
             entries[file] = checksum
+        require(manifest and all(set(files) == set(FILES) for files in manifest.values()),
+                "manifest_scope_mismatch", "Each manifest case must enumerate exactly five files")
         return manifest
 
     def read(self, case_id):
+        require(isinstance(case_id, str) and CASE.fullmatch(case_id), "invalid_case_identity", "Invalid case identity")
         if self.manifest is None:
             self.manifest = self.load_manifest()
         require(case_id in self.manifest, "unknown_case", "Case is absent from the approved Agent manifest")
         files = _read_files(self.root / "corpus" / "agent" / case_id)
-        return files, Snapshot(case_id, files, self.manifest[case_id])
+        view = Snapshot(case_id, files, self.manifest[case_id])
+        require(self.source is None or view.alert["source"] == self.source,
+                "catalog_source_mismatch", "Alert source does not match the host approval")
+        return files, view
 
     def stage(self, workspace, files, snapshot):
         require(not snapshot.excluded, "snapshot_scope_mismatch", "A signed first-report input contains out-of-window records")

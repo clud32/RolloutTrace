@@ -12,6 +12,7 @@ from store import Store
 
 def catalog_argument(parser):
     parser.add_argument("--corpus", required=True, type=Path)
+    parser.add_argument("--catalog-approval", type=Path, help="Host approval for a non-3A catalog")
 
 
 def workspace_argument(parser):
@@ -43,13 +44,13 @@ def main():
     store = None
     try:
         if args.action == "make-alert":
-            _, view = Catalog(args.corpus).read(args.case)
+            _, view = Catalog.authorized(args.corpus, args.catalog_approval).read(args.case)
             result = view.expected_alert()
         else:
             store = Store(args.workspace)
             if args.action == "enqueue":
                 require(args.input.is_file() and args.input.stat().st_size <= 4096, "invalid_alert_file", "Expected a small local alert JSON file")
-                result = enqueue(store, Catalog(args.corpus), decode(args.input.read_bytes()))
+                result = enqueue(store, Catalog.authorized(args.corpus, args.catalog_approval), decode(args.input.read_bytes()))
             elif args.action == "work":
                 result = work(store, DshPtcAdapter(args.dsh_profile), args.id)
             else:
