@@ -112,7 +112,7 @@ class Snapshot:
         require(set(files) == set(FILES) and all(digest(files[key]) == hashes.get(key) for key in FILES),
                 "snapshot_hash_mismatch", "Case bytes do not match the approved manifest")
         self.case = decode(files["case.json"])
-        require(set(self.case) == META_FIELDS and self.case["case_id"] == case_id,
+        require(META_FIELDS <= self.case.keys() <= META_FIELDS | {"indexed_logs"} and self.case["case_id"] == case_id,
                 "case_mismatch", "Snapshot metadata differs from selected case")
         self.start = utc(self.case["observation_start"])
         self.cutoff = utc(self.case["snapshot_frozen_at"])
@@ -152,6 +152,13 @@ class Snapshot:
         require(self.alert["planned_delivery_at"] == self.case["report_clock_starts_at"],
                 "invalid_time", "Alert plan differs from the replay clock anchor")
         self.services = {row["service"] for row in self.items.values()}
+        self.index = None
+        if "indexed_logs" in self.case:
+            from indexed_logs import IndexedLogs
+            require(self.case["origin"] == "capacity_replay_v1" and not self.tables["logs.ndjson"],
+                    "index_scope_mismatch", "Indexed snapshots require the capacity source and an empty inline log")
+            self.index = IndexedLogs(self, self.case["indexed_logs"])
+            self.services.update(self.index.description["services"])
 
     def expected_alert(self):
         return {

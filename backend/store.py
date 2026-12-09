@@ -1,13 +1,13 @@
-"""Persistent queue and event journal for one local serial worker."""
+"""Persistent queue, per-task leases and event journal."""
 from contextlib import contextmanager
 import json
-import os
 from pathlib import Path
 import sqlite3
 from time import monotonic_ns
 from uuid import uuid4
 
-from replay import Rejected, canonical, require, stamp
+from replay import Rejected, canonical, decode, require, stamp
+from slots import slot
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -51,6 +51,10 @@ class Store:
     def __init__(self, workspace):
         self.root = Path(workspace).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        settings = self.root / "queue-limits.json"
+        self.workers = decode(settings.read_bytes()).get("workers") if settings.is_file() else 1
+        require(type(self.workers) is int and 1 <= self.workers <= 16,
+                "invalid_queue_limits", "Worker limit must be between 1 and 16")
         self.clock = uuid4().hex
         self.db = sqlite3.connect(self.root / "investigations.sqlite3", timeout=5, isolation_level=None)
         self.db.row_factory = sqlite3.Row
@@ -131,6 +135,10 @@ class Store:
                 self.event("processing_started", identifier, attempt)
             return self.task(identifier)
 
+    def runnable(self):
+        return tuple(row["id"] for row in self.db.execute(
+            "SELECT id FROM tasks WHERE state IN ('report_ready','validated_final','running','queued') ORDER BY rowid"))
+
     def checkpoint_final(self, task, answer, runtime, returned_ids, moment):
         with self.transaction():
             cursor = self.db.execute("UPDATE tasks SET state='validated_final' WHERE id=? AND state='running' AND attempt=?",
@@ -152,8 +160,9 @@ class Store:
 
     def defer_final(self, task, code, reason):
         with self.transaction():
-            self.db.execute("UPDATE tasks SET error_code=? WHERE id=? AND state='validated_final' AND attempt=?",
+            cursor = self.db.execute("UPDATE tasks SET error_code=? WHERE id=? AND state='validated_final' AND attempt=?",
                             (code, task["id"], task["attempt"]))
+            require(cursor.rowcount == 1, "unexpected_task_state", "Deferred final requires the active attempt")
             self.event("validated_final_deferred", task["id"], task["attempt"], {"code": code, "reason": reason})
 
     def invalidate_final(self, task, code):
@@ -173,23 +182,25 @@ class Store:
 
     def prepare_receipt(self, task, receipt, report_moment, report_bytes):
         with self.transaction():
-            self.db.execute("UPDATE tasks SET receipt=? WHERE id=? AND state='report_ready' AND receipt IS NULL",
-                            (json_text(receipt), task["id"]))
+            cursor = self.db.execute("UPDATE tasks SET receipt=? WHERE id=? AND state='report_ready' AND receipt IS NULL AND attempt=?",
+                            (json_text(receipt), task["id"], task["attempt"]))
+            require(cursor.rowcount == 1, "unexpected_task_state", "Receipt requires the active attempt")
             self.event("report_saved", task["id"], task["attempt"], {
                 "report_sha256": receipt["report_sha256"], "report_bytes": report_bytes,
             }, moment=report_moment)
 
     def delivered(self, task):
         with self.transaction():
-            cursor = self.db.execute("UPDATE tasks SET state='delivered' WHERE id=? AND state='report_ready' AND receipt IS NOT NULL",
-                                     (task["id"],))
+            cursor = self.db.execute("UPDATE tasks SET state='delivered' WHERE id=? AND state='report_ready' AND receipt IS NOT NULL AND attempt=?",
+                                     (task["id"], task["attempt"]))
             require(cursor.rowcount == 1, "unexpected_task_state", "Delivery cannot be recorded")
             self.event("receipt_written", task["id"], task["attempt"])
 
     def fail(self, task, code, reason):
         with self.transaction():
-            self.db.execute("UPDATE tasks SET state='failed',error_code=? WHERE id=? AND state='running'",
-                            (code, task["id"]))
+            cursor = self.db.execute("UPDATE tasks SET state='failed',error_code=? WHERE id=? AND state='running' AND attempt=?",
+                            (code, task["id"], task["attempt"]))
+            require(cursor.rowcount == 1, "unexpected_task_state", "Failure requires the active attempt")
             self.event("attempt_failed", task["id"], task["attempt"], {"code": code, "reason": reason})
 
     def history(self, identifier):
@@ -202,29 +213,26 @@ class Store:
 
 
 @contextmanager
-def worker_lock(store):
-    """The operating system releases this local lock when a worker exits."""
-    with (store.root / "worker.lock").open("a+b") as lock:
-        if lock.seek(0, os.SEEK_END) == 0:
-            lock.write(b"0")
-            lock.flush()
-        lock.seek(0)
-        if os.name == "nt":
-            import msvcrt
+def worker_lock(store, identifier=None):
+    """Hold both a workspace worker token and the selected task's OS lease."""
+    from contextlib import ExitStack
 
-            acquire = lambda: msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            release = lambda: msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
+    with slot(store.root / "worker-slots", range_names(store.workers)):
+        if identifier is not None:
+            store.task(identifier)
+        candidates = (identifier,) if identifier is not None else store.runnable()
+        for task_id in candidates:
+            with ExitStack() as lease:
+                try:
+                    lease.enter_context(slot(store.root / "task-leases", (task_id,), code="task_busy"))
+                except Rejected:
+                    if identifier is not None:
+                        raise
+                    continue
+                yield store.claim(task_id)
+                return
+        yield None
 
-            acquire = lambda: fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            release = lambda: fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
-        try:
-            acquire()
-        except OSError as error:
-            raise Rejected("worker_busy", "A local serial worker already holds the queue") from error
-        try:
-            yield
-        finally:
-            lock.seek(0)
-            release()
+
+def range_names(count):
+    return tuple(str(number) for number in range(count))

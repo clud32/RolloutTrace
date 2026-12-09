@@ -3,6 +3,7 @@ from time import monotonic_ns
 import re
 
 from replay import Rejected, canonical, require, utc
+from slots import slot
 
 TOOLS = ("artifact_aggregate", "find_logs", "get_evidence")
 
@@ -43,7 +44,7 @@ class QueryBroker:
         require(set(args) == required and all(isinstance(value, str) for key, value in args.items() if key != "limit"),
                 "invalid_arguments", "Argument fields or types do not match tool")
         if tool == "get_evidence":
-            require(bool(re.fullmatch(re.escape(self.view.case_id) + r"-E[0-9]{4}", args["evidence_id"])),
+            require(bool(re.fullmatch(re.escape(self.view.case_id) + r"-E(?:[0-9]{4}|[0-9]{8})", args["evidence_id"])),
                     "scope_forbidden", "Evidence ID belongs outside the current case")
             return None
         start, end = self.window(args)
@@ -71,23 +72,42 @@ class QueryBroker:
             self.log("tool_rejected", call_id=call_id, code=error.code, detail=str(error), budget_used=self.issued)
             return {"ok": False, "code": error.code, "detail": str(error)}
         self.issued += 1
+        waiting = monotonic_ns()
+        self.log("query_queued", call_id=call_id, tool=safe_tool)
+        try:
+            with slot(self.store.root / "query-slots", ("0","1","2","3"), deadline_ns=self.deadline_ns,
+                      code="query_gate_timeout") as token:
+                return self.execute(call_id, tool, args, bounds, token, waiting)
+        except Rejected as error:
+            if error.code != "query_gate_timeout":
+                raise
+            self.log("tool_rejected", call_id=call_id, code=error.code, queue_ns=monotonic_ns()-waiting)
+            return {"ok": False, "code": error.code, "detail": str(error)}
+
+    def execute(self, call_id, tool, args, bounds, token, waiting):
         start = monotonic_ns()
         deadline = min(self.deadline_ns, start + self.tool_timeout_ms * 1_000_000)
-        self.log("query_started", call_id=call_id, tool=tool, budget_used=self.issued)
+        self.log("query_started", call_id=call_id, tool=tool, budget_used=self.issued, slot=token, queue_ns=start-waiting)
         scanned_rows = scanned_bytes = 0
 
         def count(row):
             nonlocal scanned_rows, scanned_bytes
             require(monotonic_ns() < deadline, "query_timeout", "Read timed out within the case budget")
+            size = self.view.sizes.get(row["evidence_id"])
+            if size is None:
+                size = len(canonical(row))
+            require(scanned_rows < 50_000 and scanned_bytes + size <= 32 * 1024**2,
+                    "query_scan_limit", "Candidate row or record-byte budget reached")
             scanned_rows += 1
-            scanned_bytes += self.view.sizes[row["evidence_id"]]
+            scanned_bytes += size
 
         try:
             require(monotonic_ns() < deadline, "query_timeout", "Read timed out within the case budget")
-            result = self.read(tool, args, bounds, count)
+            result = self.read(tool, args, bounds, count, deadline)
             require(monotonic_ns() < deadline, "query_timeout", "Read timed out within the case budget")
             refs = [row["evidence_id"] for row in result["records"]]
             returned = len(canonical({"ok": True, **result}))
+            require(returned <= 64 * 1024, "query_return_limit", "Result exceeds the 64 KiB return budget")
             self.returned_ids.update(refs)
             self.successful_reads += 1 if scanned_rows else 0
             if refs and not self.first_candidate:
@@ -102,15 +122,22 @@ class QueryBroker:
                  rows_read=scanned_rows, bytes_read=scanned_bytes, rows_returned=len(refs), bytes_returned=returned)
         return result
 
-    def read(self, tool, args, bounds, count):
+    def read(self, tool, args, bounds, count, deadline=None):
         if tool == "get_evidence":
             row = self.view.items.get(args["evidence_id"])
+            if row is None and self.view.index:
+                row = self.view.index.get(args["evidence_id"], count, deadline)
+                require(row is not None, "evidence_unavailable", "Evidence is outside the frozen view or is absent")
+                return {"records": [dict(row)]}
             require(row is not None, "evidence_unavailable", "Evidence is outside the frozen view or is absent")
             count(row)
             return {"records": [dict(row)]}
         start, end = bounds
         records = []
         if tool == "find_logs":
+            if self.view.index:
+                records = self.view.index.search(args["service"], bounds, args["limit"], count, deadline)
+                return {"records": records, "limit_reached": len(records) == args["limit"]}
             for row in self.view.tables["logs.ndjson"]:
                 count(row)
                 if row["service"] == args["service"] and start <= utc(row["event_time"]) <= end:

@@ -1,4 +1,4 @@
-"""Serial investigation lifecycle, delivery receipts and journal-derived measurements."""
+"""Investigation lifecycle, delivery receipts and journal-derived measurements."""
 from time import monotonic_ns
 
 from queries import QueryBroker
@@ -180,8 +180,7 @@ def _failure_file(store, task):
 
 
 def work(store, adapter, identifier=None, *, budget=8, tool_timeout_ms=300, total_timeout_ms=90_000):
-    with worker_lock(store):
-        task = store.claim(identifier)
+    with worker_lock(store, identifier) as task:
         if task is None:
             return {"state": "idle"}
         identifier = task["id"]
@@ -203,6 +202,10 @@ def work(store, adapter, identifier=None, *, budget=8, tool_timeout_ms=300, tota
             if task["state"] == "validated_final":
                 checkpoint = store.final(task)
                 answer, runtime = checkpoint["answer"], checkpoint["runtime"]
+                if view.index:
+                    for evidence_id in answer["evidence_ids"]:
+                        if evidence_id not in view.items:
+                            view.index.get(evidence_id)
                 validate_compact(answer, view, set(checkpoint["returned_ids"]))
                 cleanup = next((e["data"]["outcome"] for e in reversed(store.history(identifier))
                                 if e["kind"] == "dsh_process_exit" and e["attempt"] == task["attempt"]), "unconfirmed")

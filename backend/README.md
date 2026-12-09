@@ -87,3 +87,19 @@ $view = "$repo/scratch/card-006/manual-health-view-01"
 `live_catalog.py` 验证每个原始日志和采集记录，绑定监测事件、实际源位置和制品。完整日志超过 2,000,000 字节时，调查视图保留基线探针、候选冒烟和持续档末 20 秒，另保留完整可见请求数的可复算聚合。转换记录在外部索引登记排除时段、行和字节。预先约定的发布变更和事后评分材料留在调查挂载目录之外。
 
 现场操作者复核已生成的清单摘要、目录和来源，形成 `host-approval.json`，字段为 `root`（绝对目录）、`manifest_sha256`、`source`（本卡为 `rollouttrace-loopback-test`）。正式入口在 `make-alert`、`enqueue` 使用 `--corpus <批准目录> --catalog-approval <批准文件>`。无批准文件时沿用历史 3A 清单。`work` 继续使用相同的 DSH＋PTC profile、冻结证据校验和自动交付，告警不能选择目录或清单。运行边界离线回归用 `check_live_catalog.py --capture-case <缩档原始目录> --out <新目录>`。
+
+## 容量测试
+
+`check_capacity.py prepare` 流式读取已核验的 BGL ZIP，并在档案外记录标准化大小、原始成员字节偏移和源码摘要。每案的小快照引用已批准索引。背景物理只保存一次，A、B 的查询分别裁剪档位和服务，案件事实单独隔离。SQLite 在按范围读时使用索引；PTC 的记录行数和记录字节来自实际被检查的候选项。操作系统磁盘采样属于项目盘观测。评分文件位于调查挂载之外。
+
+同一工作目录的 `queue-limits.json` 在建立队列前固定 worker 数。按任务标识持有本地操作系统锁，SQLite 事务提交领单和尝试；操作系统释放失效进程的锁后，新的尝试才能接管。提交报告和回执时核对尝试标识。全局四个查询锁由工作目录共享，单次执行期限在获得名额后开始。结构化终态保留原 CLI 的 `status` 接口。
+
+~~~powershell
+$seven = 'scratch/card-007'
+& $py -B backend/check_capacity.py prepare --bgl data/raw/card-003/BGL.zip --out "$seven/inputs"
+& $py -B backend/check_capacity.py offline --plan "$seven/inputs/plan.json" --out "$seven/offline"
+& $py -B backend/check_capacity.py run --plan "$seven/inputs/plan.json" --stage H0 --out "$seven/runs/H0"
+& $py -B backend/check_capacity.py report --plan "$seven/inputs/plan.json" --runs "$seven/runs" --out "$seven/report"
+~~~
+
+正式每档使用一个新输出目录。H0、H1、H2 和混合档的业务压力只连本轮创建的 127.0.0.1 端口。到达计划、超时、未发、受控 HTTP 503、服务器请求日志和资源采样分别留下。350 或 250 ms 是卡面验收门槛，未完成的已发请求按 3 秒计入延迟。调查档沿用正式 worker，启动前提供本卡核准的 `--authorized-starts <额度>` 和 `--dsh-profile <配置路径>`。启动预算在压测根的 SQLite 账本里计算，离线回归使用隔离的无模型替身。
