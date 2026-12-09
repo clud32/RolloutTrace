@@ -90,16 +90,19 @@ $view = "$repo/scratch/card-006/manual-health-view-01"
 
 ## 容量测试
 
-`check_capacity.py prepare` 流式读取已核验的 BGL ZIP，并在档案外记录标准化大小、原始成员字节偏移和源码摘要。每案的小快照引用已批准索引。背景物理只保存一次，A、B 的查询分别裁剪档位和服务，案件事实单独隔离。SQLite 在按范围读时使用索引；PTC 的记录行数和记录字节来自实际被检查的候选项。操作系统磁盘采样属于项目盘观测。评分文件位于调查挂载之外。
+`check_capacity.py prepare` 流式读取已核验的 BGL ZIP，并记录标准化大小、原始成员字节偏移和记录摘要。每案的小快照引用已批准索引。背景物理只保存一次，A、B 的查询分别裁剪档位和服务，案件事实单独隔离。SQLite 按索引读范围，PTC 计量来自实际检查的候选项。磁盘采样属于项目盘观测。
+
+`capacity-blind-v2` 在公开快照提供同窗的新旧制品 HTTP、连接阶段、依赖与排队观测。题目为受控演练。评分与新旧证据引用对照写入计划根的 `scoring/`，位于 A/B 批准根和 worker staging 外。分别核对 BGL、索引、案文件和评分文件的摘要。容量运行器在动用模型启动预算或创建模型进程前核对修订、索引、评分摘要与快照；早期索引可继续用于历史检查和纯 HTTP。离线替身由测试宿主传入预备答案，证据仍须通过正式 Broker 返回。离线输出标记为 `fixture_only`。
 
 同一工作目录的 `queue-limits.json` 在建立队列前固定 worker 数。按任务标识持有本地操作系统锁，SQLite 事务提交领单和尝试；操作系统释放失效进程的锁后，新的尝试才能接管。提交报告和回执时核对尝试标识。全局四个查询锁由工作目录共享，单次执行期限在获得名额后开始。结构化终态保留原 CLI 的 `status` 接口。
 
 ~~~powershell
-$seven = 'scratch/card-007'
-& $py -B backend/check_capacity.py prepare --bgl data/raw/card-003/BGL.zip --out "$seven/inputs"
-& $py -B backend/check_capacity.py offline --plan "$seven/inputs/plan.json" --out "$seven/offline"
-& $py -B backend/check_capacity.py run --plan "$seven/inputs/plan.json" --stage H0 --out "$seven/runs/H0"
-& $py -B backend/check_capacity.py report --plan "$seven/inputs/plan.json" --runs "$seven/runs" --out "$seven/report"
+$seven = 'scratch/card-007/007-a/local-replay'
+New-Item -ItemType Directory -Path $seven | Out-Null
+& $py -B backend/check_capacity.py prepare --bgl data/raw/card-003/BGL.zip --out "$seven/blind-inputs"
+& $py -B backend/check_capacity.py offline --plan "$seven/blind-inputs/plan.json" --out "$seven/offline"
+& $py -B backend/check_capacity.py run --plan "$seven/blind-inputs/plan.json" --stage H0 --out "$seven/runs/H0"
+& $py -B backend/check_capacity.py report --plan "$seven/blind-inputs/plan.json" --runs "$seven/runs" --out "$seven/report"
 ~~~
 
 正式每档使用一个新输出目录。H0、H1、H2 和混合档的业务压力只连本轮创建的 127.0.0.1 端口。到达计划、超时、未发、受控 HTTP 503、服务器请求日志和资源采样分别留下。350 或 250 ms 是卡面验收门槛，未完成的已发请求按 3 秒计入延迟。调查档沿用正式 worker，启动前提供本卡核准的 `--authorized-starts <额度>` 和 `--dsh-profile <配置路径>`。启动预算在压测根的 SQLite 账本里计算，离线回归使用隔离的无模型替身。

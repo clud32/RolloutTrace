@@ -18,8 +18,38 @@ CREATE TABLE events (
 ) WITHOUT ROWID;
 CREATE INDEX event_range ON events(scope, band, service, event, seq);
 """
+BLIND_REVISION = "capacity-blind-v2"
 RANGE_SQL = """SELECT event,seq,available,payload FROM events INDEXED BY event_range
 WHERE scope=? AND band=? AND service=? AND event BETWEEN ? AND ? ORDER BY event,seq"""
+
+CONTROL_FIELDS = frozenset((
+    "service", "event_time", "available_at", "source", "artifact_id", "trace_group_id",
+    "operation", "peer", "phase", "status_code", "error_code", "elapsed_ms", "queue_ms",
+    "message", "level", "fixture_sha256", "evidence_id",
+))
+
+
+def observation_message(row):
+    return (f"{row['operation']} peer={row['peer']} phase={row['phase']} "
+            f"http_status={row['status_code']} error={row['error_code']} "
+            f"elapsed_ms={row['elapsed_ms']} queue_ms={row['queue_ms']}")
+
+
+def validate_control_record(row):
+    require(
+        row.keys() == CONTROL_FIELDS and row["source"] == "controlled_capacity_fixture"
+        and row["service"] == "checkout" and isinstance(row["artifact_id"],str)
+        and re.fullmatch(r"sha256:[0-9a-f]{64}",row["artifact_id"])
+        and row["operation"] in ("release-probe", "checkout-http", "tax-http", "payments-http", "checkout-health")
+        and row["peer"] in ("checkout", "tax-gateway", "payments-gateway")
+        and row["phase"] in ("response", "read", "tls_handshake")
+        and row["status_code"] in (None, 200, 502, 503, 504)
+        and row["error_code"] in (None, "ETIMEDOUT", "CERTIFICATE_VERIFY_FAILED", "QUEUE_LIMIT")
+        and all(type(row[key]) is int and row[key] >= 0 for key in ("elapsed_ms", "queue_ms"))
+        and isinstance(row["trace_group_id"], str) and re.fullmatch(r"[0-9a-f]{16}", row["trace_group_id"])
+        and row["level"] in ("INFO", "WARN") and row["message"] == observation_message(row),
+        "invalid_control_record", "Expected observation fields in a blind capacity record",
+    )
 
 
 def micros(dt):
@@ -29,7 +59,9 @@ def micros(dt):
 class IndexedLogs:
     def __init__(self, view, descriptor):
         required = {"path", "seal", "bytes", "mtime_ns", "bands", "services", "records", "normalized_bytes"}
-        require(isinstance(descriptor, dict) and descriptor.keys() == required and
+        require(isinstance(descriptor, dict) and (
+                descriptor.keys() == required or descriptor.keys() == required | {"revision"}
+                and descriptor["revision"] == BLIND_REVISION) and
                 isinstance(descriptor["path"], str) and isinstance(descriptor["seal"], str) and
                 isinstance(descriptor["services"], list) and len(descriptor["services"]) <= 64 and
                 all(isinstance(s, str) for s in descriptor["services"]) and descriptor["bands"] in ([1], [1, 2]),
@@ -51,8 +83,13 @@ class IndexedLogs:
             db = sqlite3.connect(self.path.as_uri()+"?mode=ro&immutable=1", uri=True)
             if deadline is not None:
                 db.set_progress_handler(lambda: int(monotonic_ns() >= deadline), 200)
-            row = db.execute("SELECT seal FROM identity").fetchone()
-            require(row == (d["seal"],), "index_scope_mismatch", "Index identity differs from the sealed input")
+            if "revision" in d:
+                row = db.execute("SELECT seal,revision FROM identity").fetchone()
+                expected = (d["seal"], d["revision"])
+            else:
+                row = db.execute("SELECT seal FROM identity").fetchone()
+                expected = (d["seal"],)
+            require(row == expected, "index_scope_mismatch", "Index identity differs from the sealed input")
             yield db
         except sqlite3.Error as error:
             code = "query_timeout" if deadline is not None and monotonic_ns() >= deadline else "index_read_failed"
@@ -63,7 +100,10 @@ class IndexedLogs:
 
     def project(self, entry):
         _, seq, _, raw = entry
-        return decode(raw) | {"evidence_id": f"{self.view.case_id}-E{seq:08d}"}
+        record = decode(raw) | {"evidence_id": f"{self.view.case_id}-E{seq:08d}"}
+        if self.description.get("revision") == BLIND_REVISION and seq > 1_000_000:
+            validate_control_record(record)
+        return record
 
     def remember(self, row):
         key = row["evidence_id"]

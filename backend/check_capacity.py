@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import sqlite3
 import subprocess
 import sys
@@ -13,10 +14,11 @@ from threading import Event, Thread
 from time import perf_counter
 
 from capacity_http import LOAD, run_http, snapshot, start_resources
-from capacity_input import file_sha, prepare, write_json
+from capacity_input import BG_SERVICE, CASE_PATTERN, CROSSWALK, SCORER, SEED, file_sha, fixture_seal, prepare, write_json
 from capacity_offline import offline
 from engine import enqueue
-from replay import Catalog, Rejected, utc, stamp
+from indexed_logs import BLIND_REVISION
+from replay import Catalog, Rejected, digest, require, utc, stamp
 from store import Store
 
 STAGES={"smoke":("A",1,1),"A1":("A",1,2),"A4":("A",4,2),"B1":("B",1,2),
@@ -28,8 +30,54 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def verify_plan(path):
+def scoring_file(root, relative, expected):
+    file = root / relative
+    require(file.resolve() == file and file.is_file(), "scoring_identity_mismatch",
+            f"Expected a regular host-only scoring file: {relative.name}")
+    raw = file.read_bytes()
+    require(digest(raw) == expected, "scoring_identity_mismatch", f"Scoring hash differs: {relative.name}")
+    return json.loads(raw)
+
+
+def verify_blind_catalogs(path, plan):
+    root = path.parent
+    fixture = plan["fixture"]
+    case_ids = plan["case_ids"]
+    truth = scoring_file(root, SCORER, fixture["scorer_sha256"])
+    crosswalk = scoring_file(root, CROSSWALK, fixture["crosswalk_sha256"])
+    require(len(case_ids) == len(set(case_ids)) == 16 and set(case_ids) == set(truth) == set(crosswalk)
+            and all(isinstance(case,str) and re.fullmatch(CASE_PATTERN,case) for case in case_ids),
+            "scoring_identity_mismatch", "Approved catalog and scoring case sets differ")
+    descriptor = {key:value for key,value in plan["index"].items() if key != "sha256"}
+    require(Path(descriptor["path"]) == root/"index.sqlite3",
+            "index_scope_mismatch", "The blind index is outside the prepared input root")
+    for kind, bands in (("A",[1]),("B",[1,2])):
+        approved = Catalog.authorized(root/kind, root/f"{kind}-approval.json")
+        listed = plan["catalogs"][kind]
+        require(approved.root == root/kind and approved.expected == listed["manifest_sha256"]
+                and set(approved.load_manifest()) == set(case_ids),
+                "catalog_identity_mismatch", "The blind catalog approval or case set differs")
+        for case in case_ids:
+            _, view = approved.read(case)
+            expected = descriptor | {"bands":bands,"services":[view.case["incident_service"],BG_SERVICE],
+                                     "records":listed["records_per_case"], "normalized_bytes":listed["normalized_bytes_per_case"][case]}
+            require(view.index is not None and view.index.description == expected,
+                    "catalog_identity_mismatch", "A blind snapshot differs from the sealed index or its view")
+    with view.index.connect():
+        pass
+
+
+def verify_plan(path, *, require_blind=False):
+    path = path.resolve()
     plan=read(path)
+    if require_blind:
+        fixture=plan.get("fixture")
+        require(isinstance(fixture,dict) and fixture.keys()=={"revision","scorer_sha256","crosswalk_sha256"}
+                and fixture["revision"]==BLIND_REVISION,
+                "blind_fixture_required", f"Blind capacity fixture {BLIND_REVISION} required before investigation or fixture tests")
+        require(plan.get("seed")==SEED and plan["index"].get("revision")==BLIND_REVISION and
+                plan["index"].get("seal")==fixture_seal(plan["bgl"]["sha256"],fixture),
+                "index_scope_mismatch", "Blind fixture identity and index seal differ")
     for role in ("bgl","index"):
         desc=plan[role]
         location=Path(desc["file"] if role=="bgl" else desc["path"])
@@ -38,6 +86,8 @@ def verify_plan(path):
     for kind in ("A","B"):
         if file_sha(path.parent/kind/"AGENT-MANIFEST.sha256")!=plan["catalogs"][kind]["manifest_sha256"]:
             raise ValueError(f"Sealed {kind} manifest mismatch")
+    if require_blind:
+        verify_blind_catalogs(path,plan)
     return plan
 
 
@@ -108,7 +158,7 @@ def investigation_stage(plan_path,plan,stage,profile,out,authorized,mixed_at=Non
         write_json(out/"summary.json",{"stage":stage,"state":"prestart_resource_block","planned":1 if stage=="smoke" else 16*repeat})
         return 3
     catalog=Catalog.authorized(root/kind,root/f"{kind}-approval.json")
-    truth=read(root/"scorer-only.json")
+    truth=scoring_file(root,SCORER,plan["fixture"]["scorer_sha256"])
     order=list(plan["case_ids"])
     random.Random(plan["seed"]).shuffle(order)
     if stage=="smoke":
@@ -247,15 +297,16 @@ def main():
     args=command()
     if args.command=="prepare":
         expected=args.out/"plan.json"
-        plan=verify_plan(expected) if expected.exists() else prepare(args.bgl,args.out)
+        plan=verify_plan(expected, require_blind=True) if expected.exists() else prepare(args.bgl,args.out)
         if file_sha(args.bgl)!=plan["bgl"]["sha256"]:
             raise ValueError("Prepared input belongs to a different BGL archive")
         print(json.dumps({"catalogs":plan["catalogs"],"index":plan["index"],"query_plan":plan["query_plan"]},ensure_ascii=False))
         return 0
     plan_path=args.plan.resolve()
-    plan=verify_plan(plan_path)
+    require_blind=args.command=="offline" or (args.command=="run" and args.stage in STAGES)
+    plan=verify_plan(plan_path,require_blind=require_blind)
     if args.command=="offline":
-        offline(plan_path,args.out)
+        offline(plan_path,plan,args.out)
         return 0
     if args.command=="report":
         args.out.mkdir(parents=True)
