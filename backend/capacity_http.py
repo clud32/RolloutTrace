@@ -4,6 +4,7 @@ import asyncio
 from collections import Counter
 import ctypes
 from ctypes import wintypes
+from datetime import timedelta
 import json
 import math
 import os
@@ -11,11 +12,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from threading import Lock
 from time import perf_counter, process_time, sleep
 
 from capacity_input import write_json
 from capture_http import capture_bytes, memory_state, process_memory, cpu_ticks
-from replay import canonical, stamp
+from replay import canonical, stamp, utc
 
 HOST = "127.0.0.1"
 GIB = 1024**3
@@ -23,6 +25,33 @@ LOAD = {"H0": (20,60,8,0,0,None), "H1": (100,300,32,0.100,8,0.250),
         "H2": (250,600,64,0.150,32,0.350), "M": (250,300,64,0.150,32,0.350)}
 PREFIX = b"GET /capacity HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Request-ID: "
 END = b"\r\nConnection: keep-alive\r\n\r\n"
+
+
+class ResourceGuard:
+    def __init__(self):
+        self.reason = None
+        self.low_since = None
+        self.lock = Lock()
+
+    def stop(self, reason):
+        with self.lock:
+            if self.reason is None:
+                self.reason = reason
+
+    def observe(self, sample):
+        with self.lock:
+            if self.reason is not None:
+                return
+            now = perf_counter()
+            if sample["memory_available_bytes"] < 2 * GIB:
+                if self.low_since is None:
+                    self.low_since = now
+                if now - self.low_since >= 10:
+                    self.reason = "memory_protection"
+            else:
+                self.low_since = None
+            if sample["disk_free_bytes"] < 20 * GIB or sample["output_bytes"] >= 24 * GIB:
+                self.reason = "disk_or_artifact_protection"
 
 
 def process_counters(pid):
@@ -148,9 +177,9 @@ async def start_resources(out, high, whole):
     return all(q["memory_available_bytes"]>=memory*GIB and q["disk_free_bytes"]>=disk*GIB for q in (first,second))
 
 
-async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=None):
+async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=None, guard=None):
     rate,duration,cap,wait,floor,p95_limit=profile or LOAD[label]
-    stopped=None
+    guard = guard or ResourceGuard()
     inflight=0
     peak=0
     status=[]
@@ -166,15 +195,13 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
     workload_started_utc=stamp()
 
     async def sample():
-        nonlocal stopped
-        low_since=None
         prev_cpu=None
         while True:
             try:
                 current=await asyncio.to_thread(snapshot,out,ready["pid"],artifact_root)
             except OSError as error:
-                stopped="resource_sampling_io"
-                resource.write(canonical({"utc":stamp(),"error":type(error).__name__,"guard":stopped}))
+                guard.stop("resource_sampling_io")
+                resource.write(canonical({"utc":stamp(),"error":type(error).__name__,"guard":guard.reason}))
                 return
             now=perf_counter()
             current.update(elapsed_s=now-origin,inflight=inflight)
@@ -185,11 +212,7 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
                 current["host_cpu_busy_percent"]=None if not work else 100*(1-(cpu[0]-prev_cpu[0])/work)
             prev_cpu=cpu
             resource.write(canonical(current))
-            low_since=(low_since if low_since is not None else now) if current["memory_available_bytes"]<2*GIB else None
-            if low_since is not None and now-low_since>=10:
-                stopped="memory_protection"
-            if current["disk_free_bytes"]<20*GIB or current["output_bytes"]>=24*GIB:
-                stopped="disk_or_artifact_protection"
+            guard.observe(current)
             await asyncio.sleep(max(0,origin+(math.floor(now-origin)+1)-perf_counter()))
 
     async def request(identifier, conn, started):
@@ -204,7 +227,7 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
                 await writer.drain()
                 response=await reader.readuntil(b"\r\n\r\n")
                 code=int(response.split(b" ",2)[1])
-                outcome="http" if code in (200,503) else "unexpected_http"
+            outcome="http" if code == (503 if identifier % 101 == 100 else 200) else "unexpected_http"
         except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError, IndexError) as err:
             if conn:
                 conn[1].close()
@@ -227,10 +250,11 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
                 await asyncio.to_thread(sleep, delay)
             if monitor.done():
                 monitor.result()
-            if stopped:
+            if guard.reason:
                 break
             if mixed and i==rate*60:
-                mixed_task=asyncio.create_task(mixed(stamp()))
+                scheduled=(utc(workload_started_utc)+timedelta(seconds=60)).isoformat().replace("+00:00","Z")
+                mixed_task=asyncio.create_task(mixed(scheduled))
             try:
                 conn=idle.get_nowait()
             except asyncio.QueueEmpty:
@@ -247,7 +271,7 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
             task=asyncio.create_task(request(i,conn,perf_counter()))
             pending.add(task)
             task.add_done_callback(pending.discard)
-        if not stopped:
+        if not guard.reason:
             await asyncio.to_thread(sleep, max(0,origin+duration-perf_counter()))
         await asyncio.gather(*pending)
         while not idle.empty():
@@ -255,6 +279,7 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
             if conn is not None:
                 conn[1].close()
         ended=perf_counter()
+        workload_ended_utc=stamp()
         if mixed_task:
             await mixed_task
     finally:
@@ -263,14 +288,14 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
         log.close()
         resource.close()
         disk.close()
-    return status,peak,stopped,ended-origin,workload_started_utc,stamp()
+    return status,peak,guard.reason,ended-origin,workload_started_utc,workload_ended_utc
 
 
 def nearest(samples, p):
     return sorted(samples)[math.ceil(p*len(samples))-1] if samples else None
 
 
-async def run_http(out, label, *, mixed=None, diagnostic=None, artifact_root=None):
+async def run_http(out, label, *, mixed=None, diagnostic=None, artifact_root=None, guard=None):
     out=out.resolve()
     out.mkdir(parents=True)
     profile=diagnostic or LOAD[label]
@@ -292,7 +317,7 @@ async def run_http(out, label, *, mixed=None, diagnostic=None, artifact_root=Non
         if ready is False:
             raise RuntimeError("Loopback service did not bind")
         status,peak,stopped,elapsed,started_utc,ended_utc=await collect(
-            out,label,ready,profile=profile,mixed=mixed,artifact_root=artifact_root)
+            out,label,ready,profile=profile,mixed=mixed,artifact_root=artifact_root,guard=guard)
     finally:
         if proc.poll() is None:
             proc.stdin.write(b"\n")
@@ -317,7 +342,8 @@ async def run_http(out, label, *, mixed=None, diagnostic=None, artifact_root=Non
     joint=sum(observed.get(i)==status for i,status in sent.items())
     during=[row["inflight"] for line in (out/"resources.jsonl").read_bytes().splitlines()
             if 10<=(row:=json.loads(line)).get("elapsed_s",-1)<=duration-10]
-    samples=[dt if kind=="http" else 3.0 for kind,_,dt,_ in status if dt is not None]
+    completed={identifier:dt for kind,_,dt,identifier in status if kind=="http"}
+    samples=[completed.get(identifier,3.0) for identifier in range(rate*duration)]
     p50=nearest(during,0.50)
     p95=nearest(samples,0.95)
     bad=sum(counts[key] for key in ("unexpected_http","timeout","transfer_error"))
@@ -332,7 +358,7 @@ async def run_http(out, label, *, mixed=None, diagnostic=None, artifact_root=Non
              "started_utc":started_utc,"ended_utc":ended_utc,
              "downstream_wait_config_s":wait,"downstream_wait_p50_s":nearest(downstream_waits,.50),
              "downstream_wait_p95_s":nearest(downstream_waits,.95),
-             "unplanned_due_protection":rate*duration-len(status),
+             "unplanned_due_protection":rate*duration-len(status),"latency_denominator":len(samples),
              "guard":stopped,"service":ready,"service_exit_code":proc.returncode}
     write_json(out/"summary.json",summary)
     print(json.dumps(summary,ensure_ascii=False))

@@ -105,4 +105,8 @@ New-Item -ItemType Directory -Path $seven | Out-Null
 & $py -B backend/check_capacity.py report --plan "$seven/blind-inputs/plan.json" --runs "$seven/runs" --out "$seven/report"
 ~~~
 
-正式每档使用一个新输出目录。H0、H1、H2 和混合档的业务压力只连本轮创建的 127.0.0.1 端口。到达计划、超时、未发、受控 HTTP 503、服务器请求日志和资源采样分别留下。350 或 250 ms 是卡面验收门槛，未完成的已发请求按 3 秒计入延迟。调查档沿用正式 worker，启动前提供本卡核准的 `--authorized-starts <额度>` 和 `--dsh-profile <配置路径>`。启动预算在压测根的 SQLite 账本里计算，离线回归使用隔离的无模型替身。
+正式每档使用一个新输出目录。H0、H1、H2 和混合档的业务压力只连本轮创建的 127.0.0.1 端口。到达计划、超时、未发、受控 HTTP 503、服务器请求日志和资源采样分别保留。响应 P95 使用全计划分母，未完成项按 3 秒计入。混合档 HTTP 保护和调查阶段共用停止状态。
+
+调查档沿用正式 worker。累计上限 `--authorized-starts`、批准的 `--dsh-profile` 和共用 `--budget-ledger` 为必填。所有续跑继续使用同一个 `investigation-starts.sqlite3`，输出目录位于账本目录之下，冻结输入与账本单独保存。余额须覆盖全档才进入起跑检查，逐波原子预留，未确认启动的预留按占用记录。B4/B16 加 `--b1-summary <通过的 B1 investigation-summary.json>`，用于核对同代码、同输入和同 profile 的吞吐倍数。
+
+每个调查批次复用一个持久队列。实际投递、宿主和原生 turn、工具查询、报告与回执、用量和启动记录按案保留。普通未交付留在计划分母，缺有效交付的 P95 样本取无限。完整性、重叠和资源保护单独判定。`backend/check_capacity_runner.py --plan <冻结计划> --out <新证据目录>` 覆盖这些规则和共用账本，离线检查不启动模型。
