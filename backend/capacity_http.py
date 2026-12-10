@@ -168,6 +168,12 @@ def snapshot(root, pid, whole=None):
             "driver_process":process_counters(os.getpid()),"service_process":process_counters(pid)}
 
 
+def sampling_error(error, operation):
+    return {"utc":stamp(),"operation":operation,"error":type(error).__name__,
+            "message":str(error),"errno":error.errno,"winerror":getattr(error,"winerror",None),
+            "filename":error.filename,"guard":"resource_sampling_io"}
+
+
 async def start_resources(out, high, whole):
     first = await asyncio.to_thread(snapshot,out,None,whole)
     await asyncio.sleep(30)
@@ -201,7 +207,7 @@ async def collect(out, label, ready, *, profile=None, mixed=None, artifact_root=
                 current=await asyncio.to_thread(snapshot,out,ready["pid"],artifact_root)
             except OSError as error:
                 guard.stop("resource_sampling_io")
-                resource.write(canonical({"utc":stamp(),"error":type(error).__name__,"guard":guard.reason}))
+                resource.write(canonical(sampling_error(error,"host_snapshot")))
                 return
             now=perf_counter()
             current.update(elapsed_s=now-origin,inflight=inflight)

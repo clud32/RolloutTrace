@@ -16,7 +16,9 @@ import sys
 from threading import Event, Thread
 from time import perf_counter, sleep
 
-from capacity_http import DiskCounters, LOAD, ResourceGuard, nearest, process_counters, run_http, snapshot, start_resources
+from capacity_http import (
+    DiskCounters, LOAD, ResourceGuard, nearest, process_counters, run_http, sampling_error, snapshot, start_resources,
+)
 from capacity_input import BG_SERVICE, CASE_PATTERN, CROSSWALK, SCORER, SEED, file_sha, fixture_seal, prepare, write_json
 from capacity_offline import offline
 from dsh import DshPtcAdapter, stop_child_tree
@@ -382,11 +384,15 @@ def process_tree(roots):
 
 
 def monitor_stage(out, artifact_root, guard, done, active):
-    disk=DiskCounters(out)
+    disk=None
     previous=None
+    operation="resource_disk_sampler_open"
     try:
+        disk=DiskCounters(out)
+        operation="resource_log_open"
         with (out/"resources-investigation.jsonl").open("xb") as log:
             while not done.is_set():
+                operation="host_snapshot"
                 sample=snapshot(out,None,artifact_root)
                 ticks=sample["host_cpu_ticks"]
                 if ticks and previous and ticks[1]>previous[1]:
@@ -394,17 +400,26 @@ def monitor_stage(out, artifact_root, guard, done, active):
                 previous=ticks
                 guard.observe(sample)
                 sample["guard"]=guard.reason
+                operation="disk_performance_sample"
                 sample["disk_volume"]=disk.sample()
+                operation="worker_process_sample"
                 active_pids={pid for pid,proc in active.copy().items() if proc.poll() is None}
                 sample["worker_roots"]=sorted(active_pids)
                 sample["worker_process_tree"]=process_tree(active_pids)
+                operation="resource_log_write"
                 log.write(canonical(sample))
                 log.flush()
                 done.wait(1)
-    except OSError:
+    except OSError as error:
         guard.stop("resource_sampling_io")
+        detail=sampling_error(error,operation)
+        try:
+            write_json(out/"resource-failure.json",detail)
+        except OSError:
+            print(json.dumps(detail,ensure_ascii=True),file=sys.stderr)
     finally:
-        disk.close()
+        if disk is not None:
+            disk.close()
 
 
 def worker_result(store, workspace, case, identifier, view, label, planned):
@@ -491,7 +506,8 @@ def investigation_stage(plan_path,plan,stage,profile,out,ledger,guard,reference=
     schedule=plan_waves(plan,stage)
     expected=sum(len(names) for _,_,names in schedule)
     out.mkdir(parents=True,exist_ok=(stage=="M"))
-    tested_files=("check_capacity.py","capacity_http.py","dsh.py","dsh_bridge.mjs","reporting.py","runtime-lock.json")
+    tested_files=("check_capacity.py","capacity_http.py","capture_http.py","dsh.py","dsh_bridge.mjs","reporting.py",
+                  "runtime-lock.json")
     write_json(out/"run-identity.json",{"stage":stage,"plan_sha256":file_sha(plan_path),
                "index_sha256":plan["index"]["sha256"],"revision":plan["fixture"],
                "catalogs":plan["catalogs"],"budget_path":str(ledger.path),"budget_limit":ledger.cap,

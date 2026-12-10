@@ -2,14 +2,19 @@
 import argparse
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from copy import deepcopy
 from datetime import datetime, timezone
+import errno
+from functools import partial
+import os
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import check_capacity as runner
+from capture_http import capture_bytes
 from capacity_http import ResourceGuard, run_http
 from capacity_input import SCORER, file_sha, write_json
 from replay import Catalog, canonical
@@ -131,6 +136,41 @@ def budget(plan_path, plan, out):
     return {"atomic_reservation":True,"whole_stage_admission":True,"real_model_processes":0}
 
 
+def artifact_sampling(out):
+    inventory=out/"inventory"
+    inventory.mkdir(parents=True)
+    (inventory/"stable.bin").write_bytes(b"durable")
+    (inventory/"transient.tmp").write_bytes(b"temporary")
+    scandir=os.scandir
+
+    def disappearing(path):
+        with scandir(path) as entries:
+            available=list(entries)
+        for position,entry in enumerate(available):
+            if entry.name=="transient.tmp":
+                os.unlink(entry.path)
+                available[position]=SimpleNamespace(path=entry.path,stat=partial(os.stat,entry.path))
+        return nullcontext(iter(available))
+
+    with patch("capture_http.os.scandir",side_effect=disappearing):
+        assert capture_bytes(inventory)==7
+    try:
+        capture_bytes(inventory/"missing")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("A missing artifact root must fail closed")
+    log_dir=out/"monitor"
+    log_dir.mkdir()
+    guard=ResourceGuard()
+    with patch.object(runner,"snapshot",side_effect=PermissionError(errno.EACCES,"fixture denial","restricted")):
+        runner.monitor_stage(log_dir,inventory,guard,Event(),{})
+    detail=runner.read(log_dir/"resource-failure.json")
+    assert guard.reason=="resource_sampling_io" and detail["error"]=="PermissionError"
+    assert detail["operation"]=="host_snapshot" and detail["errno"]==errno.EACCES
+    return {"disappearing_artifact_handled":True,"absent_root_rejected":True,"real_io_guard_preserves_error":True}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan",required=True,type=Path)
@@ -140,7 +180,7 @@ def main():
     out.mkdir(parents=True)
     path=args.plan.resolve()
     plan=runner.verify_plan(path,require_blind=True)
-    results=thresholds() | delivery(path,plan,out) | budget(path,plan,out/"budget")
+    results=thresholds() | delivery(path,plan,out) | budget(path,plan,out/"budget") | artifact_sampling(out)
     guard=ResourceGuard()
     guard.stop("offline_protection_fixture")
     fired=[]

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 from threading import BoundedSemaphore, Event, Lock, Thread
@@ -108,7 +109,30 @@ def capture_bytes(root):
     directory = root.resolve()
     if os.name == "nt":
         directory = Path("\\\\?\\" + str(directory))
-    return sum(entry.stat().st_size for entry in directory.rglob("*") if entry.is_file() and not entry.is_symlink())
+    directories = [directory]
+    size = 0
+    while directories:
+        current = directories.pop()
+        try:
+            entries = os.scandir(current)
+        except FileNotFoundError:
+            if current == directory:
+                raise
+            continue
+        with entries as scanned:
+            for entry in scanned:
+                try:
+                    metadata = entry.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    # Queue/DSH may atomically publish or remove temporary artifacts during enumeration.
+                    continue
+                mode = metadata.st_mode
+                if stat.S_ISREG(mode):
+                    size += metadata.st_size
+                elif stat.S_ISDIR(mode) and getattr(metadata, "st_reparse_tag", 0) != getattr(
+                        stat, "IO_REPARSE_TAG_MOUNT_POINT", None):
+                    directories.append(Path(entry.path))
+    return size
 
 
 class Guard:
