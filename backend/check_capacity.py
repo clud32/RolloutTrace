@@ -16,6 +16,7 @@ import sys
 from threading import Event, Thread
 from time import perf_counter, sleep
 
+from capacity_authorization import budget_extension, equivalent_b1_runner
 from capacity_http import (
     DiskCounters, LOAD, ResourceGuard, nearest, process_counters, run_http, sampling_error, snapshot, start_resources,
 )
@@ -578,7 +579,7 @@ def investigation_stage(plan_path,plan,stage,profile,out,ledger,guard,reference=
 def run_model_stage(args, plan_path, plan):
     stage=args.stage
     require(args.dsh_profile and args.budget_ledger and args.authorized_starts is not None
-            and 1<=args.authorized_starts<=177,"model_authorization_required",
+            and args.authorized_starts>=1,"model_authorization_required",
             "An approved DSH profile, explicit cumulative count and shared budget ledger are required")
     ledger_path=args.budget_ledger.absolute()
     out=args.out.resolve()
@@ -586,6 +587,8 @@ def run_model_stage(args, plan_path, plan):
             and out.is_relative_to(ledger_path.parent) and not ledger_path.is_relative_to(plan_path.parent)
             and not out.is_relative_to(plan_path.parent),
             "budget_ledger_scope","Use a shared absolute ledger above the output and outside the frozen input")
+    grant_path=getattr(args,"budget_extension",None)
+    grant=budget_extension(grant_path,stage,args.authorized_starts,plan["model_cap"],file_sha(plan_path),ledger_path)
     profile=args.dsh_profile.resolve()
     DshPtcAdapter(profile).configuration()
     reference=None
@@ -596,7 +599,8 @@ def run_model_stage(args, plan_path, plan):
                 and identity.is_file(),"b1_reference_required","A passed equivalent B1 summary is required")
         reference_identity=read(identity)
         require(reference_identity["plan_sha256"]==file_sha(plan_path)
-                and reference_identity["source_sha256"]["check_capacity.py"]==file_sha(Path(__file__))
+                and equivalent_b1_runner(args.b1_summary,identity,reference_identity["source_sha256"],
+                                         Path(__file__),grant_path,grant)
                 and reference_identity["budget_path"]==str(ledger_path)
                 and reference_identity["profile_sha256"]==file_sha(profile),
                 "b1_reference_mismatch","B1 used a different plan, runner, profile or ledger")
@@ -605,7 +609,7 @@ def run_model_stage(args, plan_path, plan):
     schedule=plan_waves(plan,stage)
     expected=sum(len(names) for _,_,names in schedule)
     with slot(ledger_path.parent,("investigation-stage.lock",),code="investigation_stage_busy"):
-        ledger=StartLedger(ledger_path,min(plan["model_cap"],args.authorized_starts),str(out),stage)
+        ledger=StartLedger(ledger_path,args.authorized_starts,str(out),stage)
         remaining=ledger.available()
         if remaining<expected:
             out.mkdir(parents=True)
@@ -651,6 +655,7 @@ def command():
             sub.add_argument("--dsh-profile",type=Path)
             sub.add_argument("--authorized-starts",type=int)
             sub.add_argument("--budget-ledger",type=Path)
+            sub.add_argument("--budget-extension",type=Path)
             sub.add_argument("--b1-summary",type=Path)
         if name=="report":
             sub.add_argument("--runs",type=Path,required=True)
