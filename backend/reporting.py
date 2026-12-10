@@ -1,5 +1,9 @@
 """Validate compact investigator output and render a local, deterministic report."""
-from replay import require
+from itertools import product
+import json
+import re
+
+from replay import Rejected, decode, require, utc
 
 VERDICTS = {"related": "与本次发布有关", "unrelated": "与本次发布无关", "insufficient_evidence": "现有证据不足以归因"}
 ACTIONS = {
@@ -19,6 +23,79 @@ GAPS = {
     "other": "有未归类的证据缺项",
 }
 FIELDS = {"verdict", "evidence_ids", "missing", "action"}
+REFERENCE_LIMIT = 12
+PAIRED_OBSERVATION_SECONDS = 60
+
+
+def decode_compact_final(text, view, *, recover=False):
+    """Accept a bounded terminal object and normalize only unambiguous envelope details."""
+    changes = []
+    try:
+        answer = decode(text.encode("utf-8"))
+    except Rejected as error:
+        if not recover:
+            raise Rejected("invalid_report", "Model final is not one compact JSON object") from error
+        fenced = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", text, re.I | re.S)
+        if fenced:
+            terminal = fenced[1]
+            changes.append("json_fence_removed")
+        else:
+            parts = re.split(r"\r?\n[ \t]*\r?\n", text.rstrip(), maxsplit=1)
+            prefix, terminal = parts if len(parts) == 2 else ("", "")
+            decoder = json.JSONDecoder()
+            for start in re.finditer(r"\{", prefix):
+                try:
+                    earlier, _ = decoder.raw_decode(prefix, start.start())
+                except ValueError:
+                    continue
+                if isinstance(earlier, dict):
+                    raise Rejected("invalid_report", "Multiple candidate JSON objects in model final") from error
+            if not prefix.strip() or not terminal.lstrip().startswith("{"):
+                raise Rejected("invalid_report", "Model final is not one compact JSON object") from error
+            changes.append("leading_text_removed")
+        try:
+            answer = decode(terminal.encode("utf-8"))
+        except Rejected as malformed:
+            raise Rejected("invalid_report", "Model final is not one compact JSON object") from malformed
+    if recover and "case_id" in answer:
+        require(answer.pop("case_id") == view.case_id, "report_scope_mismatch",
+                "Redundant model case identity does not match the bound snapshot")
+        changes.append("bound_case_id_removed")
+    if recover and "missing" not in answer and answer.get("verdict") in ("related", "unrelated"):
+        answer["missing"] = ["other"] if answer.get("reason") is not None else []
+        changes.append("omitted_missing_normalized")
+    return answer, changes
+
+
+def paired_dependency_references(answer, view, returned_ids):
+    """Preserve comparable old/new observations already obtained by the model."""
+    previous, current = view.deploy["previous_artifact_id"], view.deploy["artifact_id"]
+    refs = list(answer["evidence_ids"])
+    present = set(refs)
+    groups = {}
+    for ref in sorted(returned_ids):
+        row = view.items[ref]
+        peer, operation, artifact = row.get("peer"), row.get("operation"), row["artifact_id"]
+        if (not peer or peer == row["service"] or not operation or artifact not in (previous, current)
+                or "status_code" not in row or "error_code" not in row):
+            continue
+        groups.setdefault((row["service"], peer, operation), {}).setdefault(artifact, []).append(
+            (utc(row["event_time"]), ref))
+    for key in sorted(groups):
+        versions = groups[key]
+        pairs = []
+        for (old_time, old_ref), (new_time, new_ref) in product(versions.get(previous, ()), versions.get(current, ())):
+            distance = abs((old_time - new_time).total_seconds())
+            if distance <= PAIRED_OBSERVATION_SECONDS:
+                selected = int(old_ref in present) + int(new_ref in present)
+                pairs.append((-selected, distance, old_ref, new_ref))
+        if pairs:
+            _, _, old_ref, new_ref = min(pairs)
+            unseen = [ref for ref in (old_ref, new_ref) if ref not in present]
+            if len(refs) + len(unseen) <= REFERENCE_LIMIT:
+                refs.extend(unseen)
+                present.update(unseen)
+    return refs[len(answer["evidence_ids"]):]
 
 
 def validate_compact(answer, view, returned_ids):
@@ -28,7 +105,7 @@ def validate_compact(answer, view, returned_ids):
     require(isinstance(verdict, str) and verdict in VERDICTS and isinstance(action, str) and action in ACTIONS,
             "invalid_report", "Unknown conclusion or recommendation")
     ids, gaps, reason = answer["evidence_ids"], answer["missing"], answer.get("reason")
-    require(isinstance(ids, list) and len(ids) <= 12 and all(isinstance(ref, str) for ref in ids)
+    require(isinstance(ids, list) and len(ids) <= REFERENCE_LIMIT and all(isinstance(ref, str) for ref in ids)
             and len(set(ids)) == len(ids), "invalid_report", "Evidence references are malformed")
     require(all(ref in view.items and ref in returned_ids for ref in ids),
             "invalid_evidence_reference", "Evidence must be returned by a read of this snapshot")

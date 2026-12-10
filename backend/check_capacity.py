@@ -491,7 +491,7 @@ def investigation_stage(plan_path,plan,stage,profile,out,ledger,guard,reference=
     schedule=plan_waves(plan,stage)
     expected=sum(len(names) for _,_,names in schedule)
     out.mkdir(parents=True,exist_ok=(stage=="M"))
-    tested_files=("check_capacity.py","capacity_http.py","dsh.py","dsh_bridge.mjs","runtime-lock.json")
+    tested_files=("check_capacity.py","capacity_http.py","dsh.py","dsh_bridge.mjs","reporting.py","runtime-lock.json")
     write_json(out/"run-identity.json",{"stage":stage,"plan_sha256":file_sha(plan_path),
                "index_sha256":plan["index"]["sha256"],"revision":plan["fixture"],
                "catalogs":plan["catalogs"],"budget_path":str(ledger.path),"budget_limit":ledger.cap,

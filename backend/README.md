@@ -110,3 +110,5 @@ New-Item -ItemType Directory -Path $seven | Out-Null
 调查档沿用正式 worker。累计上限 `--authorized-starts`、批准的 `--dsh-profile` 和共用 `--budget-ledger` 为必填。所有续跑继续使用同一个 `investigation-starts.sqlite3`，输出目录位于账本目录之下，冻结输入与账本单独保存。余额须覆盖全档才进入起跑检查，逐波原子预留，未确认启动的预留按占用记录。B4/B16 加 `--b1-summary <通过的 B1 investigation-summary.json>`，用于核对同代码、同输入和同 profile 的吞吐倍数。
 
 每个调查批次复用一个持久队列。实际投递、宿主和原生 turn、工具查询、报告与回执、用量和启动记录按案保留。普通未交付留在计划分母，缺有效交付的 P95 样本取无限。完整性、重叠和资源保护单独判定。`backend/check_capacity_runner.py --plan <冻结计划> --out <新证据目录>` 覆盖这些规则和共用账本，离线检查不启动模型。
+
+索引案的提示要求分别比较同一时窗的新旧制品和各依赖，区分活跃故障与发布归因。宿主仅修正规定的 JSON 外壳，按同服务、同依赖、同操作补齐工具已返回的配对记录。记录模型原选引用与宿主追加项，保留模型给出的归因和建议，继续核对案号、快照、引用上限及回执摘要。`backend/check_capacity_answer.py --plan <冻结计划> --out <新证据目录>` 可离线验证。
