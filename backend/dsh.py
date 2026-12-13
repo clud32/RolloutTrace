@@ -1,4 +1,4 @@
-"""Single-product DSH/PTC adapter backed by the locked Desktop headless entry."""
+"""Single-product DSH/PTC adapter for explicitly locked headless runtimes."""
 import json
 import os
 from pathlib import Path
@@ -98,8 +98,9 @@ def prepare_profile(root, profile, case_id, snapshot, *, guard_only=False):
     (directory / "cordis.patch.yml").write_text("[]\n", encoding="utf-8")
     patch = root / "replay.patch.yml"
     rows = [{"id": name, "disabled": True} for name in DISABLED]
+    linux = profile.get("linux", False)
     rows.extend([
-        {"id": "credentials", "disabled": False, "config": {
+        {"id": "credentials", "disabled": True} if linux else {"id": "credentials", "disabled": False, "config": {
             "path": str(root / "no-credentials.yaml") if guard_only else str(profile["credentials_path"]), "watch": False}},
         {"insert": [{"id": "rollouttrace-replay", "name": BRIDGE.as_uri()}]},
         {"id": "headless-runner", "inject": ["headlessStartup", "ptcRuntime"]},
@@ -115,6 +116,12 @@ def prepare_profile(root, profile, case_id, snapshot, *, guard_only=False):
         "ELECTRON_RUN_AS_NODE": "1", "DSH_PERMISSION_MODE": "read-only", "RT_EMBEDDED_CLI": str(profile["cli"]),
         "RT_CASE_ID": case_id, "RT_SNAPSHOT": snapshot, "RT_GUARD_ONLY": "1" if guard_only else "0",
     })
+    if linux:
+        for key in ("SYSTEMROOT", "WINDIR", "COMSPEC", "LOCALAPPDATA", "APPDATA", "ELECTRON_RUN_AS_NODE"):
+            env.pop(key, None)
+        env.update(PATH=str(profile["exe"].parent), TMPDIR=str(root), XDG_CACHE_HOME=str(home / ".cache"),
+                   LANG="C.UTF-8", CUDA_VISIBLE_DEVICES="", NO_UPDATE_NOTIFIER="1", NODE_DISABLE_COMPILE_CACHE="1",
+                   OTEL_SDK_DISABLED="true", DO_NOT_TRACK="1")
     return env, patch
 
 
@@ -343,6 +350,9 @@ class DshPtcAdapter:
         require(self.profile is not None and self.profile.is_file(), "dsh_profile_unavailable",
                 "No authorized isolated RolloutTrace DSH profile was supplied")
         value = decode(self.profile.read_bytes())
+        if isinstance(value, dict) and value.get("runtime") == "linux-7c":
+            import dsh_linux
+            return dsh_linux.configuration(value, LOCK)
         fields = {"desktop_root", "credentials_path", "provider", "model", "model_authorized"}
         require(set(value) == fields and value["model_authorized"] is True and
                 value["provider"] == PROVIDER and value["model"] == MODEL,
@@ -363,15 +373,23 @@ class DshPtcAdapter:
         profile = self.configuration()
         env, patch = prepare_profile(run_home, profile, view.case_id, view.identity)
         versions = {}
+        if profile.get("linux"):
+            import dsh_linux
+            require(view.case_id == "RTLIVE-006-R" and view.case["origin"] == "loopback_http_test"
+                    and view.identity == dsh_linux.SPEC["case_snapshot"],
+                    "dsh_model_unavailable", "Linux smoke test is scoped to one case")
+            versions["module_probe"] = dsh_linux.probe(profile, directory, env, LOCK)
         for key, args in (("dsh_version", [profile["cli"], "--version"]), ("node_version", ["-p", "process.versions.node"])):
             try:
                 check = subprocess.run([str(profile["exe"]), *map(str, args)], cwd=directory, env=env, capture_output=True,
                                        timeout=8, **child_options())
             except (OSError, subprocess.TimeoutExpired) as error:
-                raise Rejected("dsh_runtime_unavailable", "Version probe for the Desktop runtime failed") from error
+                raise Rejected("dsh_runtime_unavailable", "Version probe for the headless runtime failed") from error
             require(check.returncode == 0 and check.stdout.decode("ascii", "replace").strip() == LOCK[key],
-                    "dsh_runtime_unavailable", f"Desktop {key} differs from the runtime lock")
+                    "dsh_runtime_unavailable", f"Headless {key} differs from the runtime lock")
             versions[key] = LOCK[key]
+        if profile.get("linux"):
+            env["DEEPSEEK_API_KEY"] = dsh_linux.read_key()
         broker.log("dsh_launch", **versions, model=MODEL, provider=PROVIDER, runtime_dir=str(run_home))
         return subprocess.Popen(headless_command(profile, patch, prompt_for(view)), cwd=directory, env=env,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **child_options())

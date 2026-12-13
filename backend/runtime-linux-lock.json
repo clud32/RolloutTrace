@@ -1,0 +1,16 @@
+{
+  "runtime_root": "/root/autodl-tmp/rollouttrace/007-c/20261213-230416/runtime",
+  "node_sha256": "7fde7b8afa198da66257f42ee2001d874c7355631e6d1579a5fb5ef1f246df4c",
+  "file_count": 12100,
+  "tree_sha256": "852c45ccfceec55757f806f5a4d70486e396434a246d6f660a046a0dd80c8cd7",
+  "links_count": 74,
+  "links_sha256": "f1674d472b7338c0d26af57d719e4bbb4e4dd6d7c8256b428090ea890b360a2f",
+  "cli": "node_modules/@deepseek-ai/dsh/lib/bin.js",
+  "acorn": "node_modules/acorn/dist/acorn.js",
+  "ptc": "node_modules/@deepseek-ai/dsh-ptc-runtime/lib/index.js",
+  "archives": {
+    "dsh-linux-headless.zip": "3ab914627f33caae035e1b696ddb7fcb5583f23b47bd0e419649d2294da96723",
+    "dsh-host.zip": "ebc63427143c21011fd06eb4f01179925ca442dc982b4e33ea9fb9e4f2f1d1ca"
+  },
+  "case_snapshot": "80c7f4d0ce29e1c824939124746265bb95831943aa45128f2717785353b6aafb"
+}
