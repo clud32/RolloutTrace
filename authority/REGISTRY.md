@@ -6,7 +6,7 @@
 
 | 对象 | 现行版本 | 身份值 | 状态 |
 |---|---|---|---|
-| AUTH | v3.2 | fa9cac2e6f8c5eb548ce228716063e41e9238c8f6c98b7d52b47bacb8b227d6f | 现行，任务卡与首报评分 |
+| AUTH | v3.3 | 56f0412008e7661975310444ea615408ba8193767c94cf9becf9b38a7895d93c | 现行，发布故障调查质量与成本 |
 | STAGE | G0 | - | 已立项，评测口径待负责人确认 |
 | LOCK | LOCK-BOOTSTRAP-v0.1 | e73b7cb4bc9c1b227968e317ed2cd96009ecb46108366fc05faea46648c75962 | 治理脚本用基线，Python 3.11.9，产品环境待 G1 |
 | DATA | DATA-CARD-003-v1 | 6c1812779bc06012d171c5231e25f217c67dc77c1293c7c990963757dcf82be7 | 本机已核验 BGL 与 Snowset |
@@ -29,6 +29,8 @@
 
 新卡在历史标记栏填横线，沿用八列以便回执工具回填。001 的[评分协议](protocols/G0-EVAL.md) SHA-256 为 849e3d63cf46108cf987b55995d0dc0a208732e60306e27eb27bbb5e12c11411。
 
+**CARD-007 补充验收，2026-12-13。** 7C 勘察与 Linux 后端配置通过，DSH 仅通过无任务检查。执行基线 `bd16acc2b99107b23794dd42782d40164e86efa7`，本地验收见 `scratch/card-007/007-c/20261213-230416/ACCEPT-007-C.md`，SHA-256 为 `634afa4068534bb494b6527b126ebfa427566e0710d7c432ea693105737777c1`。该时段共享负载未知，未执行真实模型和 PTC 调查。主卡维持待验收，B16 未通过，M 未测。原账本 210/226。
+
 ## 3. 决策
 
 | 编号 | 决定 | 时间 | 人的原话 | 原因 | 放弃的方案 | 卡 | 状态 |
@@ -40,6 +42,7 @@
 | DEC-005 | 将 Datadog Bits Investigation 披露的耗时、成本与内部质量改善作为 RolloutTrace 的产品追赶目标，准备 v3 首卡。 | 2026-12-04（会话日期） | 他们的内部成绩是我们打通的目标，第一张卡准备启动吧 | 给首版和后续优化定一个可以检查的外部目标。 | 同模型 C 对 B 独立核算 PTC 收益。 | CARD-000 | 目标已确定，实测与验收待办理 |
 | DEC-006 | 按任务连续编号，采用 MIND 的依据、动作、预期及回执写法。 | 2026-12-04（会话日期） | 不用再给卡分类了，你可以参考mind的权威设计去做卡 | 便于按实际任务执行与复核。 | - | CARD-001 | 制卡方式已确定，正式盲测参数待确认 |
 | DEC-007 | Codex 负责制卡和验收，执行 AI 按卡执行并提交回执。 | 2026-12-04（会话日期） | 首先，验收和做卡你来做，执行交给执行ai，我说明白了吗 | 明确每张卡的交付与验收责任。 | - | CARD-001 | 分工已生效，000 验收登记见提交 edc1b6eb23fe |
+| DEC-008 | 将通用模型借助 DSH＋PTC 与数据后端达到专业调查质量所需的成本列为研究问题。先做 5090 云实例单案接通，再准备公开评测。 | 2026-12-13（会话日期） | 那就把这个研究方向写进权威，先验收卡7C，然后咱们拆下一张卡，在5090上把DSH和PTC跑通，准备打榜 | 分别验证诊断、成本与加速收益。 | - | CARD-007 后续 | 研究方向已登记，未冻结评分、发卡、新增额度、授权 GPU 计算或对外提交。 |
 
 ## 4. 结果
 
@@ -72,14 +75,15 @@ S1 阻断可信交付或可能丢失证据。S2 影响结论或审计。S3 流�
 | REF-008 | [Argo Rollouts AI 插件](https://github.com/argoproj-labs/rollouts-plugin-metric-ai/) · [HolmesGPT 发布验证](https://holmesgpt.dev/latest/operator/deployment-verification/) · [AWS 调查重跑](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-replaying-investigations.html) | 竞品对照。区分现有发布验证、在线历史调查重跑和本项目计划验证的冻结数据重跑。 |
 | REF-009 | [GitHub Webhook](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment_status) · [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [OTel 日志数据模型](https://opentelemetry.io/docs/specs/otel/logs/data-model/) | 事件接入、告警投递与遥测字段的一手规范。 |
 | REF-010 | [Datadog Bits Investigation 原文](https://www.datadoghq.com/blog/bits-investigations-cost-speed-accuracy/)，发布于 2026-11-02，核对于 2026-12-04 | 截至 10 月平均约 2 分钟、约 4 美元；质量相对 3 月内部基准提高 44%。完整基期与复评方法见专题 04。 |
+| REF-011 | [Datadog 12 月 10 日更新](https://www.datadoghq.com/blog/bits-investigations-cost-speed-accuracy/) · [Scout 技术报告 v3 图 2](https://web-assets.dd-static.net/42588/1792156398-datadog-scout-post_training_a_model_for_sre_investigations-v3.pdf#page=3) · [SREGym 官方榜](https://www.sregym.com/leaderboard)，核对于 2026-12-13 | 约 2 分钟、每次调查约 2.50 美元为厂商自述。90 题报告与 Lite 17 题分别登记，诊断与缓解分列。 |
 
 ## 7. 基线来源与当前授权
 
 | 项目 | 本次核对时的记录 |
 |---|---|
-| 工作阶段 | G0，文档与技术选型。负责人原话“你怎么就进代码实现了，现在先做文档呀”。监控工作限于分级、挂载位置、统计口径和验收设计。 |
+| 建立 v3 时的工作阶段 | G0，文档与技术选型。负责人原话“你怎么就进代码实现了，现在先做文档呀”。监控工作限于分级、挂载位置、统计口径和验收设计。 |
 | 分工 | 负责人决定方向与取舍。Codex 制卡并验收，执行 AI 按卡操作、提交回执。 |
-| 限定数据 | 已选 BGL 与 Snowset，正式 DATA 仍为治理用空清单。早期候选库保留在第 6 节作为调研履历。 |
+| 限定数据 | 已选 BGL 与 Snowset，现行 DATA 见第 1 节。早期候选库保留在第 6 节作为调研履历。 |
 | 尚待冻结 | 正式样本、可接受的误归因和额外等待、资源与成本预算、最小有用改善。分级和并发档位见专题 02，尚未成为验收阈值。 |
 | 既有试件 | 先前的本机监控试件属于探索性材料，未登记为正式数据、技术选型决定、RV 或验收依据。 |
 | 仓库来处 | 归档时正式库为 259f761d70f41af09b9285c6c866357fc6b20960，旧标签 card-000。v2 母本、完整 Git bundle、旧序列 CARD-001、v3 过渡 CARD-002 和重编前工作登记簿已归档。v3 当前卡为 CARD-000，入库标签 v3-card-000。 |
@@ -97,5 +101,6 @@ S1 阻断可信交付或可能丢失证据。S2 影响结论或审计。S3 流�
 | [专题 02](research/02-事件分级、时间口径与并发调查审计.md) | 2026-12-01 原文 | 422d5e267deec9443a792d5778d10ff7d858cbb624b056a21c6ff37049bd9dbe |
 | [专题 03](research/03-托管后端接警、查日志与DSH调用选型.md) | 2026-12-04 首卡收录，仓库内相对链接 | 617a25357cbe6544d49b859869e8202695003986edd90324783f75833697585d |
 | [专题 04](research/04-外部评价指标与提升判定.md) | 2026-12-04 首卡收录，仓库内相对链接 | 255f210830cbe21b0b3c28d251bb846718f21af9f67cdc141ede44a552e497d8 |
+| [专题 05](research/05-云端故障调查评测与GPU加速.md) | 2026-12-13 收录，DEC-008，历史 v3.2 见 bd16acc2b991 | 55f42958d48ba70c582545318631197e6d85b6facd025e073ed25d850b599c4d |
 
-现行卡面见 [v3 CARD-001](cards/CARD-001.md)，首卡记录见 [CARD-000](cards/CARD-000.md)。负责人宣告、执行、回执及验收属于各自独立的状态。项目工作区归档位置为「RolloutTrace-G0／归档／2026-12-01-重建卡0」。
+当前任务状态见第 2 节，首卡记录见 [CARD-000](cards/CARD-000.md)。负责人宣告、执行、回执及验收属于各自独立的状态。项目工作区归档位置为「RolloutTrace-G0／归档／2026-12-01-重建卡0」。
