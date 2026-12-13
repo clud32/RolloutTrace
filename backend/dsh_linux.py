@@ -91,3 +91,56 @@ def read_key():
         raise Rejected("dsh_model_unavailable", error) from None
     require(re.fullmatch(rb"[!-~]{16,512}", raw or b""), "dsh_model_unavailable", error)
     return raw.decode("ascii")
+
+
+# Only the pinned DSH client issues the request. Reserve separately for each
+# transport attempt, without refunds or relying on response usage or cache hits.
+TRANSPORT = r"""
+import { openSync, writeSync, fsyncSync, closeSync } from "node:fs";
+const remoteFetch = globalThis.fetch;
+const probe = process.env.RT_GUARD_ONLY === "1";
+const limit = Number(process.env.RT_PRODUCT_MICROCNY);
+if (!probe && !(Number.isSafeInteger(limit) && limit > 0 && limit <= 20000000))
+  throw new Error("Product reservation missing");
+const file = openSync(new URL("./reservations.ndjson", import.meta.url), "wx", 0o600);
+let held = 0;
+let request = 0;
+async function metered(url, opts) {
+  if (probe) throw new Error("Network disabled during guard");
+  if (String(url) === "https://api.deepseek.com/models" && opts?.method === "GET"
+      && opts.redirect === "error") return remoteFetch(url, opts);
+  if (String(url) !== "https://api.deepseek.com/anthropic/v1/messages" ||
+      opts?.method !== "POST" || opts.redirect !== "error" || typeof opts.body !== "string")
+    throw new Error("Unexpected DSH destination");
+  const body = JSON.parse(opts.body);
+  if (body.model !== "deepseek-flash" || body.stream !== true ||
+      !Number.isSafeInteger(body.max_tokens) || body.max_tokens < 1 || body.max_tokens > 256000)
+    throw new Error("Unexpected DSH billing scope");
+  // Full 1,048,576 input at CNY 1/M plus 256,000 output at CNY 4/M.
+  // Double the entire bound and do not release any part during this session.
+  const cost = 2 * (1048576 + 4 * 256000);
+  const allowed = held + cost <= limit;
+  if (allowed) held += cost;
+  const event = {utc:new Date().toISOString(),request:++request,allowed,held_microcny:held,
+                 limit_microcny:limit,max_tokens:body.max_tokens,model:body.model};
+  const bytes = Buffer.from(JSON.stringify(event) + "\n");
+  if (writeSync(file, bytes) !== bytes.length) throw new Error("Meter write failed");
+  fsyncSync(file);
+  if (!allowed) throw new Error("Product budget exhausted");
+  return remoteFetch(url, opts);
+}
+Object.defineProperty(globalThis, "fetch", { value:metered, configurable:false, writable:false });
+process.once("exit", () => closeSync(file));
+"""
+
+
+def meter(profile, env, root):
+    if env.get("RT_GUARD_ONLY") != "1":
+        amount = os.environ.get("RT_PRODUCT_MICROCNY", "")
+        require(amount.isdecimal() and len(amount) <= 8 and 4145152 <= int(amount) <= 20000000,
+                "dsh_model_unavailable", "Reserve the product share before launch")
+        env["RT_PRODUCT_MICROCNY"] = amount
+    path = root / "meter.mjs"
+    with path.open("x", encoding="utf-8", newline="\n") as dest:
+        dest.write(TRANSPORT)
+    profile["meter"] = path.resolve().as_uri()

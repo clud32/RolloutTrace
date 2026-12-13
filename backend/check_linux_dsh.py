@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import shutil
 from pathlib import Path
 from queue import Queue
 import subprocess
@@ -53,7 +54,37 @@ def offline(root):
         reader.start()
         status = dsh.close_child(proc, reader, grace)
         assert status["outcome"] == code and proc.poll() is not None and not reader.is_alive()
+    if shutil.which("node"):
+        meter_test(root, shutil.which("node"))
     print("PASS offline: platform, version, model, credential isolation, root, process cleanup")
+
+
+def meter_test(root, node):
+    with patch.dict(os.environ, {}, clear=True):
+        rejects(lambda: dsh_linux.meter({}, {}, root), "dsh_model_unavailable")
+    config, env = {}, {}
+    with patch.dict(os.environ, {"RT_PRODUCT_MICROCNY": "20000000"}):
+        dsh_linux.meter(config, env, root)
+    script = """
+    let sent = 0;
+    globalThis.fetch = async () => { sent++; throw Error("unsettled"); };
+    await import(process.argv[1]);
+    const url="https://api.deepseek.com/anthropic/v1/messages";
+    const opts={method:"POST",redirect:"error",body:JSON.stringify({
+       max_tokens:256000,stream:true,model:"deepseek-flash"})};
+    for (const [dest,op] of [["https://example.invalid",opts],[url,{...opts,body:"{}"}]]) {
+      try {await fetch(dest,op);} catch {}
+    }
+    for(let i=0;i<6;i++) {try {await fetch(url,opts);} catch {}}
+    if(sent!==4) throw Error("meter bypassed");
+    """
+    env.update({k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ})
+    subprocess.run([str(node), "--input-type=module", "-e", script, config["meter"]], cwd=root,
+                   env=env, stdin=subprocess.DEVNULL, timeout=8, check=True)
+    rows = [json.loads(line) for line in (root / "reservations.ndjson").read_bytes().splitlines()]
+    assert [r["allowed"] for r in rows] == [True]*4 + [False]*2
+    assert rows[-1]["held_microcny"] == 16580608
+    print("PASS offline meter: four unsettled reservations, two denials, no real network")
 
 
 def guard(root):
@@ -62,6 +93,8 @@ def guard(root):
     env, overlay = dsh.prepare_profile(root / "guard", profile, case, snapshot, guard_only=True)
     print(json.dumps(dsh_linux.probe(profile, root, env, dsh.LOCK)))
     node = str(profile["exe"])
+    if not (root / "meter.mjs").exists():
+        meter_test(root, node)
     calls = """const {compile}=await import(process.argv[1]);
     let n=0;
     const f=compile('const a = await tools.find_logs({limit:1}); const b = await tools.get_evidence({evidence_id:"x"}); return {a,b};');
@@ -70,6 +103,7 @@ def guard(root):
     for command in ([node, str(Path(__file__).with_name("check_ptc.mjs").resolve())],
                     [node, "--input-type=module", "-e", calls, dsh.BRIDGE.as_uri()]):
         subprocess.run(command, cwd=root, env=env, check=True, timeout=15, stdin=subprocess.DEVNULL)
+    dsh_linux.meter(profile, env, root / "guard")
     cmd = dsh.headless_command(profile, overlay, "Isolated no-model preflight.")
     proc = subprocess.Popen(cmd, cwd=root, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **dsh.child_options())

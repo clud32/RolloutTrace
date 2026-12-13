@@ -126,7 +126,8 @@ def prepare_profile(root, profile, case_id, snapshot, *, guard_only=False):
 
 
 def headless_command(profile, patch, task):
-    return [str(profile["exe"]), str(profile["cli"]), "headless", "--patch", str(patch), "--json",
+    options = ["--import", profile["meter"]] if profile.get("linux") and "meter" in profile else []
+    return [str(profile["exe"]), *options, str(profile["cli"]), "headless", "--patch", str(patch), "--json",
             "--permission-mode", "read-only", "--approval-policy", "never", task]
 
 
@@ -389,6 +390,7 @@ class DshPtcAdapter:
                     "dsh_runtime_unavailable", f"Headless {key} differs from the runtime lock")
             versions[key] = LOCK[key]
         if profile.get("linux"):
+            dsh_linux.meter(profile, env, run_home)
             env["DEEPSEEK_API_KEY"] = dsh_linux.read_key()
         broker.log("dsh_launch", **versions, model=MODEL, provider=PROVIDER, runtime_dir=str(run_home))
         return subprocess.Popen(headless_command(profile, patch, prompt_for(view)), cwd=directory, env=env,
