@@ -1,0 +1,58 @@
+{
+  "card": "CARD-010",
+  "base": "f314c29c3771f09b699ff2895e4674ed0e48376c",
+  "upstream": "gpu-mode/reference-kernels@5b8c7e99bf1fb04d20f23cd30e6da324330c33df",
+  "task": "histogram_v3",
+  "series": "PMPP v3",
+  "authoring": "AI-assisted",
+  "source_sha256": {
+    "baseline.py": "94aca1adec0690b28570097c3595344e89dfec0d7779053510679d96ff2065c1",
+    "submission.py": "9c6d10d3f2c6537758f6204cacfa45614fc927eae3c3090e19d284be78e13cb6",
+    "check_cuda.py": "316afdf0a3be1d7c7e53808cc223f6c3a35f9f8269d60df4c7159a34413e08d5"
+  },
+  "card_008_local_files_sha256": {
+    "ready/histogram-5090.tar.gz": "8dd7454506cac16091b63dba6af21afad75c2d073943c822ae0b794be0fd7cb2",
+    "cli/popcorn-cli.exe": "58b00d0be0f94a1c51d229d95dfda68e7989aee53918e954b27c093635856aa2",
+    "upstream/SOURCE.json": "5a1e79f8d3cf881f2a9145a7026b6d6ae5bfe4c5719aac2b03c9925470d9fec5",
+    "ready/first-score.template.json": "0878576589121019363860e01668b059173fb82a30fea0b045f3ad47d8ccc79a"
+  },
+  "local": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "capability": [
+      12,
+      0
+    ],
+    "device": 0,
+    "warmup": 3,
+    "repeats": 10,
+    "seed_step": 13,
+    "groups": {
+      "tests": 7,
+      "benchmarks": 6,
+      "edge": 5
+    },
+    "bins": 256,
+    "timing": "CUDA event us",
+    "aggregate": "median per group per implementation",
+    "expected_timed_samples_per_implementation": 180,
+    "max_runs": 1
+  },
+  "platform": {
+    "gpu": "B200",
+    "cli_version": "1.3.34",
+    "source": "submission.py",
+    "ordered_modes": [
+      "test",
+      "benchmark",
+      "leaderboard"
+    ],
+    "max_attempts_per_mode": 1,
+    "allow_paid_fallback": false
+  },
+  "requires_explicit_scope": [
+    "existing_instance",
+    "personal_account",
+    "source_transfer",
+    "leaderboard_submission"
+  ]
+}
