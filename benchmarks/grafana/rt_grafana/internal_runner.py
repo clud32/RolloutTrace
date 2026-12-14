@@ -14,6 +14,7 @@ from runner import profile, DISABLED
 
 DISABLED.append("llm-retry")
 from trace import Trace
+from input_audit import Audit
 
 
 def emit(**message):
@@ -43,6 +44,7 @@ def simulate(scope, env):
             check(obj == dict(name=name, args={}))
             p.stdin.write(encode(scope.invoke("synthetic", name, {})) + b"\n")
             p.stdin.flush()
+        check(json.loads(p.stdout.readline())["type"] == "rt_render")
         p.stdin.close()
         check(p.wait(timeout=6) == 0)
 
@@ -51,9 +53,13 @@ def session(scope, trace, prompt, guard, synthetic):
     work = ROOT/"work"
     work.mkdir(mode=0o700)
     cmd, env = profile(work, scope, guard)
+    if not guard:
+        binding = json.loads((ROOT/"trial").read_bytes())
+        env.update(RT_AUDIT_RUN=binding["run"], RT_AUDIT_TRIAL=binding["trial"])
+        audit = Audit(trace.root, binding["run"], binding["trial"], work, prompt, scope)
     readfd, grant = os.pipe()
     env["RT_GRANT"] = str(readfd)
-    p = subprocess.Popen([cmd[0], "--import", str(ROOT/"meter.mjs"), *cmd[1:], prompt],
+    p = subprocess.Popen([cmd[0], "--import", str(ROOT/"live.mjs"), *cmd[1:], prompt],
                          cwd=work, env=env, stdin=-1, stdout=-1, pass_fds=(readfd,),
                          stderr=subprocess.DEVNULL, start_new_session=True)
     os.close(readfd)
@@ -73,15 +79,24 @@ def session(scope, trace, prompt, guard, synthetic):
                 if kind == "rt_guard":
                     trace.event(e)
                 continue
-            if kind in ("reserve", "sent", "network_error"):
+            if kind == "rt_attempt":
+                token = audit.authorize(e, trace)
+                if not token:
+                    os.write(grant, b"0"*64)
+                    continue
+                emit(kind="reserve", seq=audit.seq, session=trace.sid, model="deepseek-flash",
+                     max_tokens=8192, run=audit.run, trial=audit.trial, sha256=e["sha256"])
+                check(sys.stdin.buffer.readline(8) == b"yes\n")
+                check(os.write(grant, token.encode()) == 64)
+                continue
+            if kind in ("sent", "network_error", "rt_refused"):
+                audit.settle(e)
                 check(trace.bound and trace.phase == "started")
                 emit(kind=kind, seq=e["seq"], session=trace.sid,
                      model=e.get("model"), max_tokens=e.get("max_tokens"), status=e.get("status"))
-                if kind == "reserve":
-                    check(sys.stdin.buffer.readline(8) == b"yes\n")
-                    os.write(grant, b"\x01")
                 continue
             reply = trace.event(e)
+            audit.observe(e, trace, reply)
             if kind == "rt_usage":
                 emit(kind="usage", usage=e["usage"], session=trace.sid)
             if kind == "rt_guard":

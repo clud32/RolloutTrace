@@ -10,7 +10,7 @@ import time
 from .agent import RolloutTraceAgent, project_name, digest, Trajectory, parse_transcript
 from .internal import Account, require, stamp, record
 
-MODULES = ("internal_runner.py", "key_writer.py", "meter.mjs")
+MODULES = ("internal_runner.py", "key_writer.py", "meter.mjs", "live.mjs", "input_audit.py")
 
 
 def docker(*cmd):
@@ -99,7 +99,7 @@ class InternalAgent(RolloutTraceAgent):
         b, job = self.binding, self.job
         require(project_name(environment.session_id) == b["project"] and str(self.context_id) == b["trial"])
         require(instruction.strip() == (job/"incident-triage/instruction.md").read_text().strip())
-        record(job/"input.json", dict(instruction=instruction, clock=b["clock"],
+        record(job/"input.json", dict(instruction=instruction, clock=b["clock"], run=b["run"], trial=b["trial"],
                                        project=b["project"], synthetic=b["synthetic"]))
         await environment.upload_file(source_path=job/"input.json", target_path="/app/rt/trial")
         account = None if b["synthetic"] else Account(self.gate/"ledger.jsonl", b)
@@ -126,6 +126,8 @@ class InternalAgent(RolloutTraceAgent):
                 else:
                     require(phase == "active" and sid == msg["session"])
                     if kind == "reserve":
+                        require(msg["run"] == b["run"] and msg["trial"] == b["trial"] and
+                                len(bytes.fromhex(msg["sha256"])) == 32 and not sent)
                         account.reserve(msg)
                         proc.stdin.write(b"yes\n")
                         await proc.stdin.drain()

@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 const schemas = JSON.parse(readFileSync(process.env.RT_TOOL_SCHEMAS, "utf8"));
 const names = Object.keys(schemas);
 const forbidden = new Set(["__proto__", "constructor", "prototype"]);
+const sha = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const emit = result => process.stdout.write(JSON.stringify(result) + "\n");
 const deny = () => { throw new Error("Program is outside the replay subset; no reads were started"); };
 
@@ -105,10 +106,14 @@ export class ReplayRuntime extends PtcRuntime {
         throw new Error("Bound capability set differs");
       }
       let calls = 0;
-      const value = await execute((name, args) => {
+      const bindings = [];
+      const value = await execute(async (name, args) => {
         if (spec.signal?.aborted || ++calls > 8) throw new Error("Program read limit reached");
-        return binding.functions[name](args);
+        const answer = await binding.functions[name](args);
+        bindings.push({name, args:sha(args), result:sha(answer)});
+        return answer;
       });
+      emit({type:"rt_render", bindings, result:sha(value)});
       return { logs: [], value };
     } catch (error) {
       return { logs: [], error: { kind: "exception", message: error.message } };
@@ -132,7 +137,22 @@ export function apply(ctx) {
     input.close();
     process.stdin.pause();
   };
+  // Non-POSIX test drivers multiplex the one-shot grant on the private reply stream.
+  let permit;
+  const takeGrant = resolve => {
+    if (permit || waiting || !sessionId) throw Error("Unexpected grant");
+    permit = resolve;
+    input.resume();
+  };
+  process.on("rt:await-grant", takeGrant);
+  ctx.effect(() => () => process.off("rt:await-grant", takeGrant));
   input.on("line", line => {
+    if (permit) {
+      const resume = permit;
+      permit = undefined;
+      input.pause();
+      return resume(line);
+    }
     if (!waiting) return;
     const { id, resolve, reject, timer } = waiting;
     waiting = undefined;
@@ -152,7 +172,14 @@ export function apply(ctx) {
     if (session !== boundSession) return;
     if (event.type === "assistant/message") {
       const text = event.data.message.content.filter(block => block.type === "text").map(block => block.text).join("");
-      emit({ type: "rt_usage", session_id: sessionId, seq: event.seq, usage: event.data.usage ?? null,
+      const sources = event.data.message.content.map(block => {
+        if (block.type === "tool-call") return sha({type:"tool_use", id:block.id,
+          name:block.name, input:JSON.parse(block.arguments)});
+        if (block.type === "text") return sha({type:"text", text:block.text});
+        if (block.type === "reasoning") return sha({type:"thinking", thinking:block.text});
+        throw Error("Unknown model block");
+      });
+      emit({ type: "rt_usage", sources, session_id: sessionId, seq: event.seq, usage: event.data.usage ?? null,
         text_sha256: text ? createHash("sha256").update(text).digest("hex") : null });
     } else if (event.type === "turn/start" || event.type === "turn/end") {
       emit({ type: "rt_turn", session_id: sessionId, phase: event.type === "turn/start" ? "started" : "ended",
@@ -212,6 +239,7 @@ export function apply(ctx) {
     }
     sessionId = agent.id;
     boundSession = agent.session;
+    process.emit("rt:bound", sessionId);
     emit({ type: "rt_guard", session_id: sessionId, tools: names, presented, mode: policy.mode,
       runtime: "capability-only", provider: selected.provider, model: selected.model });
     if (process.env.RT_GUARD_ONLY === "1") throw new Error("Preflight deliberately stops before model invocation");
