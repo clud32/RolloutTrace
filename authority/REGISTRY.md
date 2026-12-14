@@ -6,12 +6,12 @@
 
 | 对象 | 现行版本 | 身份值 | 状态 |
 |---|---|---|---|
-| AUTH | v3.3 | 56f0412008e7661975310444ea615408ba8193767c94cf9becf9b38a7895d93c | 现行，发布故障调查质量与成本 |
+| AUTH | v3.4 | a5dd44255f2526e242e42044e1df1c3758f1dd3f8ee27cd11f0a0a76618c0073 | 现行，故障调查与独立 GPU 评测 |
 | STAGE | G0 | - | 已立项，评测口径待负责人确认 |
 | LOCK | LOCK-BOOTSTRAP-v0.1 | e73b7cb4bc9c1b227968e317ed2cd96009ecb46108366fc05faea46648c75962 | 治理脚本用基线，Python 3.11.9，产品环境待 G1 |
 | DATA | DATA-CARD-003-v1 | 6c1812779bc06012d171c5231e25f217c67dc77c1293c7c990963757dcf82be7 | 本机已核验 BGL 与 Snowset |
-| CODE_TAG | v3-card-001 | - | v3 文档基线 |
-| LAST_CARD | CARD-001 | - | 首报评分，见第 2 节 |
+| CODE_TAG | v3-card-008 | - | 本地离线准备版本 |
+| LAST_CARD | CARD-008 | - | GPU MODE 个人首轮准备，见第 2 节 |
 
 结果对象登记 `RV-<名字>`、`IV` 和 `CV`。RV 身份值使用 payload_sha256。
 
@@ -26,10 +26,13 @@
 | CARD-005 | - | 跑通真实 DSH＋PTC 自动交付，精简输出并保留计量 | 2026-12-05 05:55 | 2026-12-05 06:08 | 2c16497461bc | 2026-12-05 06:37 | 已验收 |
 | CARD-006 | - | 接入一台测试服务器的真实运行日志 | 2026-12-05 06:53 | 2026-12-05 07:12 | 0fb20f7aa05c | 2026-12-09 09:06 | 已验收 |
 | CARD-007 | - | 验证百万行日志查询和多案并发承载 | 2026-12-09 09:43 | 2026-12-09 10:10 | 63665dbd8853 | - | 待验收 |
+| CARD-008 | - | GPU MODE 首轮外部评分的选题、离线候选与验证 | - | - | - | - | 待执行 |
 
 新卡在历史标记栏填横线，沿用八列以便回执工具回填。001 的[评分协议](protocols/G0-EVAL.md) SHA-256 为 849e3d63cf46108cf987b55995d0dc0a208732e60306e27eb27bbb5e12c11411。
 
 **CARD-007 补充验收，2026-12-13。** 7C 勘察与 Linux 后端配置通过，DSH 仅通过无任务检查。执行基线 `bd16acc2b99107b23794dd42782d40164e86efa7`，本地验收见 `scratch/card-007/007-c/20261213-230416/ACCEPT-007-C.md`，SHA-256 为 `634afa4068534bb494b6527b126ebfa427566e0710d7c432ea693105737777c1`。该时段共享负载未知，未执行真实模型和 PTC 调查。主卡维持待验收，B16 未通过，M 未测。原账本 210/226。
+
+**补充记录，2026-12-14。** 007-G 的本机合成审计和隔离试验通过独立复核，提交 5797303d7efa。复核记录位于 `scratch/card-007/AUDIT-007-G-独立复核.md`，SHA-256 为 `84225657b6879215e43b1e02cba31e3ee2bfd9ffd434f2c2ce8bd22a057bb21b`。不含真实模型、容器或 RCA100 测试，007 仍待验收。
 
 ## 3. 决策
 
@@ -43,6 +46,7 @@
 | DEC-006 | 按任务连续编号，采用 MIND 的依据、动作、预期及回执写法。 | 2026-12-04（会话日期） | 不用再给卡分类了，你可以参考mind的权威设计去做卡 | 便于按实际任务执行与复核。 | - | CARD-001 | 制卡方式已确定，正式盲测参数待确认 |
 | DEC-007 | Codex 负责制卡和验收，执行 AI 按卡执行并提交回执。 | 2026-12-04（会话日期） | 首先，验收和做卡你来做，执行交给执行ai，我说明白了吗 | 明确每张卡的交付与验收责任。 | - | CARD-001 | 分工已生效，000 验收登记见提交 edc1b6eb23fe |
 | DEC-008 | 将通用模型借助 DSH＋PTC 与数据后端达到专业调查质量所需的成本列为研究问题。先做 5090 云实例单案接通，再准备公开评测。 | 2026-12-13（会话日期） | 那就把这个研究方向写进权威，先验收卡7C，然后咱们拆下一张卡，在5090上把DSH和PTC跑通，准备打榜 | 分别验证诊断、成本与加速收益。 | - | CARD-007 后续 | 研究方向已登记，未冻结评分、发卡、新增额度、授权 GPU 计算或对外提交。 |
+| DEC-009 | 将 GPU MODE 个人公开练习榜纳入独立数据处理专项。由审计 AI 与执行 AI 2 协调制卡和代发。 | 2026-12-14（会话日期） | 摘录「可以写进权威了，我们先拿到第一轮外部评分」及「把不需要云5090的步骤做完」。完整原话存于本地。 | 先获得可比的外部测量，保留同卡同题原始证据。 | 暂缓云端与公开提交。 | CARD-008 | 授权仅限离线制备。实机运行、平台登录和对外提交另行确认。 |
 
 ## 4. 结果
 
@@ -76,6 +80,7 @@ S1 阻断可信交付或可能丢失证据。S2 影响结论或审计。S3 流�
 | REF-009 | [GitHub Webhook](https://docs.github.com/en/webhooks/webhook-events-and-payloads#deployment_status) · [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [OTel 日志数据模型](https://opentelemetry.io/docs/specs/otel/logs/data-model/) | 事件接入、告警投递与遥测字段的一手规范。 |
 | REF-010 | [Datadog Bits Investigation 原文](https://www.datadoghq.com/blog/bits-investigations-cost-speed-accuracy/)，发布于 2026-11-02，核对于 2026-12-04 | 截至 10 月平均约 2 分钟、约 4 美元；质量相对 3 月内部基准提高 44%。完整基期与复评方法见专题 04。 |
 | REF-011 | [Datadog 12 月 10 日更新](https://www.datadoghq.com/blog/bits-investigations-cost-speed-accuracy/) · [Scout 技术报告 v3 图 2](https://web-assets.dd-static.net/42588/1792156398-datadog-scout-post_training_a_model_for_sre_investigations-v3.pdf#page=3) · [SREGym 官方榜](https://www.sregym.com/leaderboard)，核对于 2026-12-13 | 约 2 分钟、每次调查约 2.50 美元为厂商自述。90 题报告与 Lite 17 题分别登记，诊断与缓解分列。 |
+| REF-012 | [GPU MODE 公榜](https://www.gpumode.com/competitions) · [PMPP v3 定版配置](https://github.com/gpu-mode/reference-kernels/blob/5b8c7e99bf1fb04d20f23cd30e6da324330c33df/problems/pmpp_v3.yaml) · [提交工具](https://github.com/gpu-mode/popcorn-cli/releases/tag/v1.3.34)，核对于 2026-12-14 | 公开练习题、设备组、首笔排名的证据与边界见专题 06。 |
 
 ## 7. 基线来源与当前授权
 
@@ -102,5 +107,6 @@ S1 阻断可信交付或可能丢失证据。S2 影响结论或审计。S3 流�
 | [专题 03](research/03-托管后端接警、查日志与DSH调用选型.md) | 2026-12-04 首卡收录，仓库内相对链接 | 617a25357cbe6544d49b859869e8202695003986edd90324783f75833697585d |
 | [专题 04](research/04-外部评价指标与提升判定.md) | 2026-12-04 首卡收录，仓库内相对链接 | 255f210830cbe21b0b3c28d251bb846718f21af9f67cdc141ede44a552e497d8 |
 | [专题 05](research/05-云端故障调查评测与GPU加速.md) | 2026-12-13 收录，DEC-008，历史 v3.2 见 bd16acc2b991 | 55f42958d48ba70c582545318631197e6d85b6facd025e073ed25d850b599c4d |
+| [专题 06](research/06-GPU-MODE个人评测与训练数据处理.md) | 2026-12-14 收录，DEC-009，旧版 v3.3 见 5797303d7efa | b55375f2c8f99371455013dc8c51a35b99be9557b8b156d7b7677c03b070f65b |
 
 当前任务状态见第 2 节，首卡记录见 [CARD-000](cards/CARD-000.md)。负责人宣告、执行、回执及验收属于各自独立的状态。项目工作区归档位置为「RolloutTrace-G0／归档／2026-12-01-重建卡0」。
