@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-15T17:53:33.629+08:00",
+  "development_commit": "48dd0ba36f0b69ed29ac6762a509ed82df9b2598",
+  "development_evidence": "d6e8141bcefcc3395983f201e5092e1fa6bdb20ae158d60db9f72518a2d2dd7d",
+  "configs_compared": 36,
+  "selected_by": "Lowest uniform median of 15 wall times. Checked 90% zero and all zero, five each on seed 1015. No data-dependent policy.",
+  "seeds": [
+    1015,
+    1016,
+    1017
+  ],
+  "config": {
+    "id": 29,
+    "kernel": 9,
+    "threads": 512,
+    "unroll": 2,
+    "shards": 8,
+    "int4": true,
+    "atomic": true,
+    "blocks_per_sm": 8
+  },
+  "sources": {
+    "submission.py": "2e606308e28380485edd69bcf292b585650e0575ae9b811212c3845473f701f7",
+    "run.py": "19b3dd7a9a98ff0ca0caf2c732cc794bb549eb1a8eae80c6e5ee572c5a36ab99",
+    "summary.py": "aa291e5ce31b6a43706506f6155e66ebfce574abdc58ad15c0e412664baec4a7",
+    "machine.py": "699a753d5e66e8faec9db76ed220ff4d72227835e01967b420cb7d157b92de0c",
+    "bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8",
+    "cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "experiment.py": "dd1a01f78d05481bd8410de69acc82639dfea116c78e5ded9a3bc7f35cd632bd",
+    "histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "010-B-plan.json": "c14e11bbc246bbbeebe37c425b49b0b4172b811b6aa134eeeca7925fac5ebd1a",
+    "010-C-plan.json": "d618c9a61d2d3dd9f94d0ed3e01b08d136d8b69dabe0c480ebe2db27a008f415"
+  },
+  "compile_flags": [
+    "-std=c++17",
+    "-O3",
+    "-arch=sm_120",
+    "--shared",
+    "--cudart=shared",
+    "-Xcompiler=-fPIC"
+  ],
+  "declarations": "728696e1b900c38924a2159e195ceca735671780014518f73b7634746a2ead0a",
+  "cub_header": "26686671946fe22785de788a138d5eb9f531c239a2d2fc239d2b127cd67afaab",
+  "dev_medians": {
+    "uniform": {
+      "candidate": 134.153,
+      "cub": 158.586
+    },
+    "hot90": {
+      "candidate": 135.333,
+      "cub": 156.752
+    },
+    "all_zero": {
+      "candidate": 134.573,
+      "cub": 158.004
+    }
+  }
+}
