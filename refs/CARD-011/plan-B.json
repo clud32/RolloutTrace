@@ -1,0 +1,139 @@
+{
+  "card": "CARD-010-B",
+  "parent": "CARD-010",
+  "base": "cbdf01cf5e1bc0d4b2d7a0be10898160abe2a220",
+  "date_bjt": "2026-12-15",
+  "scope": "Single RTX 5090. Independent device comparison. No external leaderboard submission.",
+  "candidate": {
+    "path": "benchmarks/leetgpu/histogramming/submission.py",
+    "sha256": "2e606308e28380485edd69bcf292b585650e0575ae9b811212c3845473f701f7",
+    "call": "solve(input, histogram, N, 256)",
+    "change_allowed": false
+  },
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "input_dtype": "int32",
+  "output_dtype": "int32",
+  "bins": 256,
+  "lower_inclusive": 0,
+  "upper_exclusive": 256,
+  "cub_num_levels": 257,
+  "variants": [
+    "triton",
+    "cub",
+    "torch"
+  ],
+  "torch_call": "out.copy_(torch.bincount(x, minlength=256))",
+  "cub_call": "cub::DeviceHistogram::HistogramEven",
+  "cub_workspace": "query and allocate before steady timing, retain per input; report bytes and setup separately",
+  "generator": "numpy.random.Generator(numpy.random.PCG64(seed)), contiguous int32, host. Record numpy version, hash actual bytes.",
+  "distributions": {
+    "uniform": "integers(0,256,size=N,dtype=np.int32)",
+    "hot90": "exactly 9*N//10 zeros, remaining entries drawn uniformly from [1,256), shuffle once with same generator",
+    "all_zero": "fill(0), deterministic, repeated rounds are not independent data sets"
+  },
+  "order": [
+    {
+      "N": 50000000,
+      "distribution": "uniform",
+      "stage": "first"
+    },
+    {
+      "N": 50000000,
+      "distribution": "hot90",
+      "stage": "extend"
+    },
+    {
+      "N": 50000000,
+      "distribution": "all_zero",
+      "stage": "extend"
+    },
+    {
+      "N": 1000000,
+      "distribution": "uniform",
+      "stage": "extend"
+    },
+    {
+      "N": 1000000,
+      "distribution": "hot90",
+      "stage": "extend"
+    },
+    {
+      "N": 1000000,
+      "distribution": "all_zero",
+      "stage": "extend"
+    },
+    {
+      "N": 10000000,
+      "distribution": "uniform",
+      "stage": "extend"
+    },
+    {
+      "N": 10000000,
+      "distribution": "hot90",
+      "stage": "extend"
+    },
+    {
+      "N": 10000000,
+      "distribution": "all_zero",
+      "stage": "extend"
+    },
+    {
+      "N": 100000000,
+      "distribution": "uniform",
+      "stage": "extend"
+    },
+    {
+      "N": 100000000,
+      "distribution": "hot90",
+      "stage": "extend"
+    },
+    {
+      "N": 100000000,
+      "distribution": "all_zero",
+      "stage": "extend"
+    },
+    {
+      "N": 500000000,
+      "distribution": "uniform",
+      "stage": "extend"
+    },
+    {
+      "N": 500000000,
+      "distribution": "hot90",
+      "stage": "extend"
+    },
+    {
+      "N": 500000000,
+      "distribution": "all_zero",
+      "stage": "extend"
+    }
+  ],
+  "seed_order": [
+    1015,
+    1016,
+    1017
+  ],
+  "warmup_per_variant_per_seed": 2,
+  "measured_rounds_per_seed": 5,
+  "rotation": "rotate [triton,cub,torch] left by (5 * seed_index + round_index) % 3; zero-based indices; same resident input for all three in a round",
+  "correctness": "CPU independent exact per-bin comparison before timing, then each measured output; sum check; input equality; prefill output with -7 out of timer",
+  "primary_metric": "median synchronized steady wall us, full call on already resident input including output writes, CUDA current stream synchronized before and after",
+  "secondary_metric": "median CUDA event us on same stream, same call, separately report first call and setup",
+  "aggregation": "each complete cell uses all 15 values per variant, report per-seed medians and overall median; no outlier deletion",
+  "speedup": "median cub wall us / median triton wall us",
+  "improvement": "1 - median triton wall us / median cub wall us",
+  "input_GB_s": "4 * N / (1000 * median wall us)",
+  "expected": {
+    "first_samples": 45,
+    "full_cells": 15,
+    "full_samples": 675
+  },
+  "offline_only_by_default": true,
+  "cloud_max_cost_cny": null,
+  "cloud_max_minutes": null,
+  "cloud_requires_current_owner_release": true
+}

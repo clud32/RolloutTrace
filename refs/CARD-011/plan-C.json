@@ -1,0 +1,66 @@
+{
+  "card": "CARD-010-C",
+  "base": "50c46c566ae797cc999fe5d1c88536b50348a0b7",
+  "scope": "same 5090, resident contiguous int32 -> 256 signed int32 bins, range [0,256)",
+  "source_b": "cdc5f952927a4efcd09668711567fc0bb07c8587aada8a7f252c7535b06fd094",
+  "bytes_per_int": 4,
+  "bins": 256,
+  "original": "2e606308e28380485edd69bcf292b585650e0575ae9b811212c3845473f701f7",
+  "cub_source": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+  "cub_header": "26686671946fe22785de788a138d5eb9f531c239a2d2fc239d2b127cd67afaab",
+  "primary": {
+    "n": 50000000,
+    "distribution": "uniform",
+    "metric": "median_wall_us",
+    "second": "median_event_us"
+  },
+  "tune": {
+    "seeds": [
+      1015,
+      1016,
+      1017
+    ],
+    "max_configs": 36,
+    "select": "freeze one general-purpose variant before validation, no oracle distribution dispatch"
+  },
+  "validation": {
+    "seeds": [
+      26001,
+      26002,
+      26003
+    ],
+    "warmup": 2,
+    "measured": 5,
+    "variants": [
+      "candidate",
+      "cub",
+      "triton"
+    ],
+    "rotation": "(5*seed_index + round_index)%3",
+    "sizes": [
+      50000000,
+      1000000,
+      10000000,
+      100000000,
+      500000000
+    ],
+    "distributions": [
+      "uniform",
+      "hot90",
+      "all_zero"
+    ],
+    "primary_repeat": {
+      "seeds": [
+        26004,
+        26005,
+        26006
+      ],
+      "reverse": true,
+      "warmup": 2,
+      "measured": 5
+    }
+  },
+  "max_epoch": 1797334380,
+  "preferred_complete": 1797330600,
+  "policy": "keep all samples, no external ranking claims; no global installation, no second instance, no external submission or pushes."
+}
