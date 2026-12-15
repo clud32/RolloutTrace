@@ -1,0 +1,123 @@
+{
+  "at": "2026-12-15T18:43:46.247+08:00",
+  "development_commit": "187fa694e5a922efad55d84439531653d6e00bdc",
+  "development_package": "19253a6e5bc77d9781b6b035232e72bef7cb498afa821b2c145071f299eefe6b",
+  "development_result": "eee1483733cd8916650be50ad1eee1c98e7f5030c7f5e5df95f8c11d0b7bca40",
+  "selection": "minimum geomean of per seed per method four-window medians in us across both sets (12 equally weighted cells); ties use fewer threads",
+  "ranking": [
+    {
+      "threads": 16,
+      "geomean_us": 2609.934405632918,
+      "medians_us": [
+        8992.364625,
+        9063.370875,
+        9690.71625,
+        9421.712125,
+        8090.127125,
+        8061.4842499999995,
+        827.848375,
+        829.542375,
+        755.16075,
+        732.5015000000001,
+        732.2403750000001,
+        740.0216250000001
+      ]
+    },
+    {
+      "threads": 24,
+      "geomean_us": 2631.2339773102517,
+      "medians_us": [
+        8033.6345,
+        7950.1355,
+        7211.214749999999,
+        6943.929,
+        7094.43175,
+        7190.8126250000005,
+        936.6445,
+        992.373875,
+        942.363375,
+        954.351625,
+        896.08375,
+        901.1398750000001
+      ]
+    },
+    {
+      "threads": 8,
+      "geomean_us": 2811.821004214872,
+      "medians_us": [
+        7776.247125,
+        8078.051375,
+        9963.205624999999,
+        9998.088625,
+        10214.513875,
+        10149.738125,
+        867.99125,
+        893.825625,
+        863.337125,
+        855.7785,
+        791.44925,
+        829.9535000000001
+      ]
+    },
+    {
+      "threads": 4,
+      "geomean_us": 3217.257512951935,
+      "medians_us": [
+        11642.926125,
+        11750.75625,
+        11964.6975,
+        11727.241375,
+        11369.978375,
+        11988.024000000001,
+        846.913125,
+        865.812625,
+        894.216375,
+        849.454375,
+        929.38775,
+        907.934875
+      ]
+    },
+    {
+      "threads": 1,
+      "geomean_us": 9511.357758825894,
+      "medians_us": [
+        38631.545375,
+        38300.998375,
+        39785.27250000001,
+        38711.668374999994,
+        38492.93875,
+        38063.447,
+        2479.787,
+        2479.8606250000003,
+        2372.6414999999997,
+        2398.660375,
+        2136.8885,
+        2195.2309999999998
+      ]
+    }
+  ],
+  "threads": 16,
+  "sources": {
+    "010-D-bgl-profile.json": "f2fd176dea4b716c58524b93f5d57d8f4ac83d74a775bfe17dea537ab269e7c8",
+    "010-G-plan.json": "1ad96b9c81c334ef5e2f238fe70ccd0a1da2c6de58aace12e64f3b2011eb8a90",
+    "adaptive.py": "22e99b435f5b90e64e9ae94b2ec6663453a36e7f584619fac4cdace2b1775bac",
+    "analysis_cpu.py": "618721abb39df495fb4cc762f3441eea21fdbf7b1c499bae4de35bd5d9170023",
+    "bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8",
+    "candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "driver.py": "92653b9605e9c50a6d57c8d20e0aaf26ee5f01f55feedf7e70024259f8dc6b64",
+    "experiment.py": "dd1a01f78d05481bd8410de69acc82639dfea116c78e5ded9a3bc7f35cd632bd",
+    "freeze.json": "d73d28f3947b12b7cacdd5590ac68b83842917e2453bc7ca1a3da61d7e4970d2",
+    "histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "host.py": "17d22fb704712e8d047ecf8071602154c9ece243b2fd155de3c2f5966b898fb7",
+    "machine.py": "699a753d5e66e8faec9db76ed220ff4d72227835e01967b420cb7d157b92de0c",
+    "measure.py": "9e5089cfbadf912f496714828303a0d00e13cdefbacff70e25e387d5c835881d",
+    "protocol.py": "c36601b220bb4f43d20cbc7f7a17515ab3b529039bd9e7596d884e5c6b2f4f98",
+    "report.py": "a83e6a995f2d89b949d4f1e2d146b161063f4e90411ca21796b6fb18c7c0feac",
+    "run.py": "19b3dd7a9a98ff0ca0caf2c732cc794bb549eb1a8eae80c6e5ee572c5a36ab99",
+    "selection.json": "9321888f85f4a720ffb58ce45144f93b253bd2d01cd882a2d4e50c5cc5d58294",
+    "stats.py": "14764d113db3d5e5d65b6f638fe8ed2a0a3543b9e163ed13740d04c6e40f7a8a",
+    "summary.py": "aa291e5ce31b6a43706506f6155e66ebfce574abdc58ad15c0e412664baec4a7",
+    "trial.py": "80727ae769396078dc042f087825b8c38d777a75ccc106b3445645f932e84175"
+  }
+}
