@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-15T18:19:54.896+08:00",
+  "development_commit": "210efb76e7f347f749cf2fdccbcc0846c9dfae40",
+  "development_package": "13184fc6b4126c0afc8a6b46d35bdaf36dafe34cfdda6c6f7e41c23d2fb124dc",
+  "development_result": "07eae79dd25484a1c16934f638e8a60b1b40d0880078a366e7ba2eb489856840",
+  "selection": "Minimum geometric mean over 36 paired within-seed wall median ratios to fixed29. Eight measured rounds per variant per case. Ties use smaller k.",
+  "ranking": [
+    {
+      "k": 4,
+      "geomean": 0.6662388588636639,
+      "conditions": 36
+    },
+    {
+      "k": 2,
+      "geomean": 0.7621362818072873,
+      "conditions": 36
+    },
+    {
+      "k": 1,
+      "geomean": 0.8477498491257399,
+      "conditions": 36
+    }
+  ],
+  "k": 4,
+  "sources": {
+    "010-E-plan.json": "f6571382e8b316d71888515e21989ad6287e4874f8e406b05e46f7bbab91c459",
+    "adaptive.py": "22e99b435f5b90e64e9ae94b2ec6663453a36e7f584619fac4cdace2b1775bac",
+    "bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8",
+    "candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "driver.py": "92653b9605e9c50a6d57c8d20e0aaf26ee5f01f55feedf7e70024259f8dc6b64",
+    "experiment.py": "dd1a01f78d05481bd8410de69acc82639dfea116c78e5ded9a3bc7f35cd632bd",
+    "freeze.json": "d73d28f3947b12b7cacdd5590ac68b83842917e2453bc7ca1a3da61d7e4970d2",
+    "histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "machine.py": "699a753d5e66e8faec9db76ed220ff4d72227835e01967b420cb7d157b92de0c",
+    "protocol.py": "c36601b220bb4f43d20cbc7f7a17515ab3b529039bd9e7596d884e5c6b2f4f98",
+    "run.py": "19b3dd7a9a98ff0ca0caf2c732cc794bb549eb1a8eae80c6e5ee572c5a36ab99",
+    "score.py": "c6d1143d62ba2cec1a578068852e9a143688e51519d512408cf927368f4a0c17",
+    "summary.py": "aa291e5ce31b6a43706506f6155e66ebfce574abdc58ad15c0e412664baec4a7"
+  }
+}
