@@ -1,0 +1,124 @@
+{
+  "card": "CARD-010-G",
+  "base": "8880ba4876c1e27bbb1b591074c48222fc6ffa9c",
+  "deadline_epoch": 1797334380,
+  "device": "same RTX 5090 170 SM",
+  "reserve": 210,
+  "design": "4 independent continuous host arrays, 4 complete histogram outputs in distinct int32[256] rows",
+  "input": "contiguous ordinary CPU int32 to pinned CPU int32 outputs. Include any staging copies and waits. Never read input values before choosing a kernel.",
+  "batches": 4,
+  "rounds": 4,
+  "warmups": 2,
+  "sets": [
+    {
+      "name": "uniform",
+      "n": 50000000,
+      "seeds": [
+        31001,
+        31002,
+        31003,
+        31004,
+        31005,
+        31006,
+        31007,
+        31008,
+        31009,
+        31010,
+        31011,
+        31012
+      ],
+      "dev_seeds": [
+        30101,
+        30102,
+        30103
+      ]
+    },
+    {
+      "name": "bgl_profile",
+      "n": 4747963,
+      "seeds": [
+        31101,
+        31102,
+        31103,
+        31104,
+        31105,
+        31106,
+        31107,
+        31108,
+        31109,
+        31110,
+        31111,
+        31112
+      ],
+      "dev_seeds": [
+        30201,
+        30202,
+        30203
+      ]
+    }
+  ],
+  "mode_order": [
+    "direct",
+    "staged",
+    "pipeline"
+  ],
+  "method_order": [
+    "adaptive",
+    "cub"
+  ],
+  "first_mode": "(seed_index+round)%3",
+  "first_method": "(seed_index+round+mode_index)%2",
+  "callers": "Use unmodified F host.Histogram, E adaptive and CUB. Default is an unmodified process. Chosen sets torch intraop CPU threads exactly once on import before eager work. Same compiled code and same device throughout.",
+  "formula": "Median of seedwise reductions vs default direct CUB for the chosen pipeline adaptive, and for chosen pipeline CUB. Also same-path, same-thread adaptive vs CUB and between-thread per method per mode. Per seed use median across 4 rounds. Report direct, staged and pipeline separately.",
+  "success": "at least 10 wins out of 12 paired seed medians and positive median reduction. Gains below 1% marked small. No leaderboard claim.",
+  "outputs": 4608,
+  "windows": 1152,
+  "freeze": {
+    "cuda_5090/freeze.json": "d73d28f3947b12b7cacdd5590ac68b83842917e2453bc7ca1a3da61d7e4970d2",
+    "cuda_5090/histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "cuda_5090/candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "bench_5090/cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "bench_5090/bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8",
+    "batch_5090/010-D-bgl-profile.json": "f2fd176dea4b716c58524b93f5d57d8f4ac83d74a775bfe17dea537ab269e7c8",
+    "adaptive_5090/selection.json": "9321888f85f4a720ffb58ce45144f93b253bd2d01cd882a2d4e50c5cc5d58294",
+    "adaptive_5090/adaptive.py": "22e99b435f5b90e64e9ae94b2ec6663453a36e7f584619fac4cdace2b1775bac",
+    "host_5090/host.py": "17d22fb704712e8d047ecf8071602154c9ece243b2fd155de3c2f5966b898fb7",
+    "host_5090/measure.py": "9e5089cfbadf912f496714828303a0d00e13cdefbacff70e25e387d5c835881d"
+  },
+  "cub_header": "26686671946fe22785de788a138d5eb9f531c239a2d2fc239d2b127cd67afaab",
+  "dev_threads": [
+    1,
+    4,
+    8,
+    16,
+    24
+  ],
+  "dev_rounds": 4,
+  "dev_modes": [
+    "pipeline"
+  ],
+  "dev_score": "minimum geomean of per seed per method four-window medians in us across both sets (12 equally weighted cells); ties use fewer threads",
+  "test_order": [
+    [
+      "default",
+      0,
+      6
+    ],
+    [
+      "chosen",
+      0,
+      6
+    ],
+    [
+      "chosen",
+      6,
+      12
+    ],
+    [
+      "default",
+      6,
+      12
+    ]
+  ],
+  "dev_windows": 240
+}
