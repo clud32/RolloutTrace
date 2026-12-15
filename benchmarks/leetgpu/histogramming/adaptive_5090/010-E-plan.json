@@ -1,0 +1,122 @@
+{
+  "card": "CARD-010-E",
+  "base": "f2eb2fcff688d860172c137ade14f67101c3be04",
+  "deadline_epoch": 1797334380,
+  "predecessor": "9859ce9d332a88ad5fac7c99a7f0635e246848c6",
+  "frozen": {
+    "cuda_5090/freeze.json": "d73d28f3947b12b7cacdd5590ac68b83842917e2453bc7ca1a3da61d7e4970d2",
+    "cuda_5090/histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "cuda_5090/candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "bench_5090/cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "bench_5090/bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8"
+  },
+  "header": "26686671946fe22785de788a138d5eb9f531c239a2d2fc239d2b127cd67afaab",
+  "device": "same RTX 5090 170 SM",
+  "tune": {
+    "N": [
+      750019,
+      1500013,
+      3000007,
+      6000013
+    ],
+    "seeds": [
+      28101,
+      28102,
+      28103
+    ],
+    "distributions": [
+      "uniform",
+      "hot90",
+      "all_zero"
+    ],
+    "k": [
+      1,
+      2,
+      4
+    ],
+    "blocks": "min(8*sms, max(1, ceil(N/(512*width*k))))",
+    "select": "minimum geometric mean of per-case median wall time ratios against fixed29, tie smaller k",
+    "minimum_rounds": 5
+  },
+  "first": {
+    "N": 1000000,
+    "dist": [
+      "uniform",
+      "hot90",
+      "all_zero"
+    ],
+    "seeds": [
+      28201,
+      28202,
+      28203,
+      28204,
+      28205,
+      28206
+    ],
+    "rounds": 9,
+    "order": [
+      "adaptive",
+      "fixed29",
+      "cub"
+    ]
+  },
+  "repeat": {
+    "N": 1000000,
+    "dist": [
+      "uniform",
+      "hot90",
+      "all_zero"
+    ],
+    "seeds": [
+      28301,
+      28302,
+      28303,
+      28304,
+      28305,
+      28306
+    ],
+    "rounds": 9,
+    "order": [
+      "cub",
+      "fixed29",
+      "adaptive"
+    ]
+  },
+  "extend": {
+    "N": [
+      50000000,
+      10000000,
+      100000000,
+      500000000
+    ],
+    "dist": [
+      "uniform",
+      "hot90",
+      "all_zero"
+    ],
+    "seeds": [
+      28201,
+      28202,
+      28203
+    ],
+    "rounds": 5,
+    "order": [
+      "adaptive",
+      "fixed29",
+      "cub"
+    ]
+  },
+  "primary": {
+    "n": 1000000,
+    "distribution": "hot90",
+    "metric": "synchronized wall_us and event_us medians lower than CUB in first AND reversed repeat with at least 4 of 6 per-seed wall medians lower per stage"
+  },
+  "warmups": 2,
+  "rotate": "shift left by (seed_index * rounds + round_index) % 3",
+  "counts": {
+    "first": 486,
+    "repeat": 486,
+    "extend": 540,
+    "total": 1512
+  }
+}
