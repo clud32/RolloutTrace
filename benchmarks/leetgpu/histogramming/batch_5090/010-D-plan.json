@@ -1,0 +1,73 @@
+{
+  "card": "CARD-010-D",
+  "base": "9859ce9d332a88ad5fac7c99a7f0635e246848c6",
+  "latest_stop_epoch": 1797334380,
+  "reserve": 120,
+  "device": "same RTX 5090 as 010-B/C",
+  "frozen": {
+    "cuda_5090/freeze.json": "d73d28f3947b12b7cacdd5590ac68b83842917e2453bc7ca1a3da61d7e4970d2",
+    "cuda_5090/histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "cuda_5090/candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "bench_5090/cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "bench_5090/bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8"
+  },
+  "cub_header": "26686671946fe22785de788a138d5eb9f531c239a2d2fc239d2b127cd67afaab",
+  "profile_sha256": "f2fd176dea4b716c58524b93f5d57d8f4ac83d74a775bfe17dea537ab269e7c8",
+  "configs": [
+    {
+      "name": "uniform",
+      "n": 50000000,
+      "seeds": [
+        27001,
+        27002,
+        27003,
+        27004,
+        27005,
+        27006,
+        27007,
+        27008,
+        27009,
+        27010,
+        27011,
+        27012
+      ]
+    },
+    {
+      "name": "bgl_profile",
+      "n": 4747963,
+      "seeds": [
+        27101,
+        27102,
+        27103,
+        27104,
+        27105,
+        27106,
+        27107,
+        27108,
+        27109,
+        27110,
+        27111,
+        27112
+      ]
+    }
+  ],
+  "modes": [
+    "resident",
+    "single",
+    "double"
+  ],
+  "implementations": [
+    "candidate",
+    "cub"
+  ],
+  "batches_per_window": 4,
+  "measured_pairs": 3,
+  "first_variant": "(seed_index+round+mode_index)%2",
+  "rotate_modes": "left by (seed_index+round)%3",
+  "input": "numpy Generator PCG64(seed), 4 sequential draws of integers(0,256,n,dtype=np.int32), or shuffle four independently reset sorted arrays of exact BGL counts",
+  "outputs": 1728,
+  "window_count": 432,
+  "units": "wall clock us for all 4 calls, then divide by 4",
+  "primary": "paired seed medians of wall clock per batch, report median of 12 per mode, wins per seed, all samples retained",
+  "inference": "Time reduction vs paired same-mode CUB. Require >=10 out of 12 seed median wins and positive paired median reduction to call a mode consistently faster. Any cross-mode comparison must identify both changes."
+}
