@@ -1,0 +1,79 @@
+{
+  "card": "CARD-010-F",
+  "base": "54f6ddb8aeabe26b6509717c493886a1ca6466fd",
+  "deadline_epoch": 1797334380,
+  "device": "same RTX 5090 170 SM",
+  "reserve": 150,
+  "design": "4 independent continuous host arrays, 4 complete histogram outputs in distinct int32[256] rows",
+  "input": "contiguous ordinary CPU int32 to pinned CPU int32 outputs. Include any staging copies and waits. Never read input values before choosing a kernel.",
+  "batches": 4,
+  "rounds": 3,
+  "warmups": 2,
+  "sets": [
+    {
+      "name": "uniform",
+      "n": 50000000,
+      "seeds": [
+        29001,
+        29002,
+        29003,
+        29004,
+        29005,
+        29006,
+        29007,
+        29008,
+        29009,
+        29010,
+        29011,
+        29012
+      ]
+    },
+    {
+      "name": "bgl_profile",
+      "n": 4747963,
+      "seeds": [
+        29101,
+        29102,
+        29103,
+        29104,
+        29105,
+        29106,
+        29107,
+        29108,
+        29109,
+        29110,
+        29111,
+        29112
+      ]
+    }
+  ],
+  "mode_order": [
+    "resident",
+    "direct",
+    "staged",
+    "pipeline"
+  ],
+  "method_order": [
+    "adaptive",
+    "fixed29",
+    "cub"
+  ],
+  "first_mode": "(seed_index+round)%4",
+  "first_method": "(seed_index+round+mode_index)%3",
+  "callers": "reuse C fixed, E frozen, B CUB. Resident GPU input and output. Other modes from ordinary CPU memory to CPU results.",
+  "formula": "at matched mode: median over seeds of 1 - adaptive_median/cub_median. Also compare staging approaches within each method and the best throughput implementation for each.",
+  "success": "at least 10 wins out of 12 paired seed medians and positive median reduction. Gains below 1% marked small. No leaderboard claim.",
+  "outputs": 3456,
+  "windows": 864,
+  "freeze": {
+    "cuda_5090/freeze.json": "d73d28f3947b12b7cacdd5590ac68b83842917e2453bc7ca1a3da61d7e4970d2",
+    "cuda_5090/histogram.cu": "8ee55cfaadd589facd091d0478012c7fef251aa26302dc39e0d40ccb94abb505",
+    "cuda_5090/candidate.py": "a255f58d6105a0b337f88ab4baccf0cb5f3f739e5543a3b0a3bf6a2f0896aba2",
+    "bench_5090/cub.cu": "b7ef2c6819d2f587cb94c4e28d9e2dbeb764c89a9259441d8ae613e5b03a0639",
+    "bench_5090/bridge.py": "0147593a694ea82834167acf34c4ea26464fc40ad903b9ab82c4e0943b788fd8",
+    "batch_5090/010-D-bgl-profile.json": "f2fd176dea4b716c58524b93f5d57d8f4ac83d74a775bfe17dea537ab269e7c8",
+    "adaptive_5090/selection.json": "9321888f85f4a720ffb58ce45144f93b253bd2d01cd882a2d4e50c5cc5d58294",
+    "adaptive_5090/adaptive.py": "22e99b435f5b90e64e9ae94b2ec6663453a36e7f584619fac4cdace2b1775bac"
+  },
+  "cub_header": "26686671946fe22785de788a138d5eb9f531c239a2d2fc239d2b127cd67afaab"
+}
