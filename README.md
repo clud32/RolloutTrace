@@ -2,6 +2,8 @@
 
 服务刚发布，超时开始增加。值班人员要判断，新版本是否引入了故障，还是新旧版本都在等待同一个下游。RolloutTrace 把告警关联到部署制品，比较同一时段的新旧版本与依赖日志，交付带有原始记录引用的调查报告。
 
+**2026 年 12 月 16 日 · 阶段收尾**　发布故障调查保留在本项目，DSH＋PTC 暂停新增开发。单卡 MoE 数据重排在本地以 MoE-Reorder 独立立项。下面的 GPU 数据仍属原直方图实验。详见[交接记录](authority/cards/CARD-018.md)。
+
 **截至 2026 年 12 月 15 日**，测试服务已完成接警、日志回查与自动交付验收。百万行日志调查已验证 **4 案并发**，16 案并发仍缺一组完整证据。下方提供独立的 RTX 5090 实验数据和复算入口。项目处于 G0，正式评测口径待冻结。
 
 [项目权威](authority/AUTHORITY.md) · [验收登记簿](authority/REGISTRY.md) · [后端说明](backend/README.md) · [查询实验](refs/CARD-007-D/README.md) · [5090 实验数据](refs/CARD-011/README.md) · [GPU MODE](benchmarks/gpumode/README.md)
